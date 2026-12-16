@@ -7,9 +7,8 @@ Wilson intervals in brackets.
 
 These are **design numbers**: the thresholds are set on the same real photos the false-positive
 rates are reported on, and the watermarked images come from the same sources the patterns were
-learned from (other prompts, never the same images). The final test has not been run yet. It will
-score the frozen detector once on sources that played no part in building it: Qwen-Image-Bench's
-Nano Banana and Imagen 4 images, and MPAID's validation split.
+learned from (other prompts, never the same images). The held-out test on Qwen-Image-Bench is
+below; MPAID's validation split is still to come.
 
 Five conditions: the image as is; a crop keeping 60 to 95% of each side; JPEG quality 75 (4:2:0);
 half size; and a screenshot (rescaled by 0.6 to 1.4, with a border of 8 to 40 px on top, saved as
@@ -64,6 +63,43 @@ What the table shows:
 - **App screenshots (RICO)** are the one real source well above 1%: 4 to 10% are flagged. Flat
   interfaces with repeated elements correlate with the patterns more than photos do. Treat a hit
   on a screenshot of an app or a web page with extra care.
+
+## Held-out test (2026-12-16): level 1 not reached
+
+The detector at commit `7efa643`, frozen, scored once on Qwen-Image-Bench's Google images
+(revision `d2493de`): every image whose ID is divisible by 5, 200 per folder. The protocol was
+published before any image was scored
+([MPAID issue #125](https://github.com/ArthurWarlop/mpaid/issues/125#issuecomment-7781564465)).
+None of these images played a part in building or calibrating the detector. Every image is
+1024 x 1024; some are stored as JPEG at high quality (their first quantisation step is 2).
+
+| Images | n | none | crop | jpeg75 | half | screenshot |
+|---|---:|---:|---:|---:|---:|---:|
+| Nano Banana 2 and Pro, pooled | 400 | 91.0% [87.8, 93.4] | 59.0% [54.1, 63.7] | 67.0% [62.2, 71.4] | 91.5% [88.4, 93.9] | 75.8% [71.3, 79.7] |
+| Nano Banana Pro (all PNG) | 200 | 97.0% [93.6, 98.6] | 92.5% [88.0, 95.4] | 70.0% [63.3, 75.9] | 97.0% [93.6, 98.6] | 97.0% [93.6, 98.6] |
+| Nano Banana 2, PNG | 58 | 93.1% [83.6, 97.3] | 81.0% [69.1, 89.1] | 62.1% [49.2, 73.4] | 93.1% [83.6, 97.3] | 91.4% [81.4, 96.3] |
+| Nano Banana 2, stored as JPEG | 142 | 81.7% [74.5, 87.2] | 2.8% [1.1, 7.0] | 64.8% [56.6, 72.2] | 83.1% [76.1, 88.4] | 39.4% [31.8, 47.7] |
+| Imagen 4, PNG | 153 | 95.4% [90.9, 97.8] | 90.8% [85.2, 94.5] | 44.4% [36.8, 52.4] | 95.4% [90.9, 97.8] | 95.4% [90.9, 97.8] |
+| Imagen 4, stored as JPEG | 47 | 59.6% [45.3, 72.4] | 0.0% [0.0, 7.6] | 46.8% [33.3, 60.8] | 66.0% [51.7, 77.8] | 2.1% [0.4, 11.1] |
+| Imagen 4 Ultra, PNG | 153 | 96.7% [92.6, 98.6] | 93.5% [88.4, 96.4] | 51.0% [43.1, 58.8] | 96.1% [91.7, 98.2] | 96.7% [92.6, 98.6] |
+| Imagen 4 Ultra, stored as JPEG | 47 | 48.9% [35.3, 62.8] | 0.0% [0.0, 7.6] | 34.0% [22.2, 48.3] | 48.9% [35.3, 62.8] | 8.5% [3.4, 19.9] |
+
+Every hit was the `google-b` pattern, as expected (two images also matched `google-a`).
+
+- **Level 1 is not reached:** 91.0% of unmodified Nano Banana images are found, against a target
+  of 95%. Nano Banana Pro alone reaches 97.0%; Nano Banana 2 does not (85.0%).
+- **Level 2 is not reached:** crops (59%) and JPEG 75 (67%) fall below 80%.
+- **Why:** every image of the design set was a PNG. A JPEG, even at high quality, weakens the
+  pattern; the JPEG statistic still finds most of those images when they are left in place, but
+  any crop or rescale on top of it loses them, because that statistic only reads the unshifted,
+  unscaled position. JPEG 75 also works less well here than on the design set (44 to 70% against
+  93%) even on PNG images, so the JPEG templates do not carry over from one source to another as
+  well as the patterns themselves do.
+- **What holds:** PNG images from a source the detector never saw, Nano Banana and Imagen 4
+  alike, are found in 91 to 97% of cases as they are, cropped, halved or screenshotted.
+
+Qwen-Image-Bench has now been seen; a later version needs another held-out source before it can
+claim a level.
 
 ## Check against Google's detector
 
