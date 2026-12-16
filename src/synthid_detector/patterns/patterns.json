@@ -1,9 +1,9 @@
 {
   "format": 1,
   "thresholds": {
-    "pce": 44.6,
-    "z": 4.1,
-    "calibrated_on": "provisional (prototype); see docs/RESULTS.md"
+    "pce": 72.0,
+    "z": 4.35,
+    "calibrated_on": "design set, docs/RESULTS.md (at most 1% of reals per condition)"
   },
   "jpeg_noise": {
     "file": "jpeg_noise.npz",

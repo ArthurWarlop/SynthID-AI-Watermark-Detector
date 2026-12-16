@@ -21,13 +21,49 @@ Thresholds are chosen by a fixed rule: under every condition, at most 1% of the 
 flagged; among the threshold pairs that meet it, the one with the best mean detection rate is kept
 (`scripts/calibrate.py`).
 
-Real photos: 1,160 centre crops of 1024 px from RAISE, DOCCI, SCMI30, AIGI-26, LAION, RRDataset,
+Real photos: 1,000 centre crops of 1024 px from RAISE, DOCCI, SCMI30, AIGI-26, LAION, RRDataset,
 NTIRE and RICO (app screenshots), plus 150 full-size, non-square photos from RAISE, SCMI30 and
 RRDataset. "Other" means FLUX.2 and Qwen-Image-2.1, generators without SynthID.
 
 <!-- RESULTS:START -->
-Calibration is running; this table is filled in by `scripts/calibrate.py --write`.
+Thresholds: PCE > 72 or JPEG z > 4.35.
+
+| Images | Kind | n | none | crop | jpeg75 | half | screenshot |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Gemini 2.0 Flash (T2I-CoReBench) | watermarked | 60 | 98.3% [91.1, 99.7] | 98.3% [91.1, 99.7] | 16.7% [9.3, 28.0] | 93.0% [83.3, 97.2] | 91.7% [81.9, 96.4] |
+| Gemini 3.1 Flash Image 2048 px (synthid-research) | watermarked | 60 | 98.3% [91.1, 99.7] | 98.3% [91.1, 99.7] | 91.7% [81.9, 96.4] | 98.3% [91.1, 99.7] | 100.0% [94.0, 100.0] |
+| Imagen 3 (So-Fake) | watermarked | 90 | 65.6% [55.3, 74.6] | 57.8% [47.5, 67.5] | 1.1% [0.2, 6.0] | 65.6% [55.3, 74.6] | 65.6% [55.3, 74.6] |
+| Nano Banana 2/Pro (T2I-CoReBench) | watermarked | 100 | 100.0% [96.3, 100.0] | 100.0% [96.3, 100.0] | 93.0% [86.3, 96.6] | 100.0% [96.3, 100.0] | 100.0% [96.3, 100.0] |
+| OpenAI gpt-image-2 (synthid-research) | watermarked | 100 | 89.0% [81.4, 93.7] | 84.0% [75.6, 89.9] | 85.0% [76.7, 90.7] | 89.0% [81.4, 93.7] | 88.0% [80.2, 93.0] |
+| flux.2 (not SynthID) | other | 100 | 1.0% [0.2, 5.4] | 0.0% [0.0, 3.7] | 1.0% [0.2, 5.4] | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] |
+| qwen-image-2.1 (not SynthID) | other | 100 | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 2.0% [0.6, 7.0] | 0.0% [0.0, 3.7] | 1.0% [0.2, 5.4] |
+| real aigi | real | 130 | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 1.5% [0.4, 5.4] | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] |
+| real docci | real | 130 | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] |
+| real full-size raise-1k | real | 50 | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] |
+| real full-size rrdataset | real | 50 | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 2.0% [0.4, 10.5] | 0.0% [0.0, 7.1] |
+| real full-size scmi30-iitrpr | real | 50 | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] |
+| real laion | real | 130 | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 1.5% [0.4, 5.4] | 0.8% [0.1, 4.2] | 0.8% [0.1, 4.2] |
+| real ntire | real | 130 | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] |
+| real raise | real | 150 | 0.0% [0.0, 2.5] | 1.3% [0.4, 4.7] | 0.7% [0.1, 3.7] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] |
+| real rico | real | 70 | 5.7% [2.2, 13.8] | 5.7% [2.2, 13.8] | 4.3% [1.5, 11.9] | 4.3% [1.5, 11.9] | 10.0% [4.9, 19.2] |
+| real rrd | real | 130 | 0.8% [0.1, 4.2] | 2.3% [0.8, 6.6] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 1.5% [0.4, 5.4] |
+| real scmi30 | real | 130 | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] |
+| **all real** | real | 1150 | 1.0% [0.5, 1.7] | 0.9% [0.5, 1.6] | 1.0% [0.5, 1.7] | 0.7% [0.4, 1.4] | 0.9% [0.5, 1.6] |
+| **all other** | other | 200 | 0.5% [0.1, 2.8] | 0.0% [0.0, 1.9] | 1.5% [0.5, 4.3] | 0.0% [0.0, 1.9] | 0.5% [0.1, 2.8] |
 <!-- RESULTS:END -->
+
+What the table shows:
+
+- **Nano Banana 2 and Pro, and Gemini 3.1 Flash Image,** are found in at least 91% of images
+  under every condition, JPEG 75 included.
+- **OpenAI gpt-image-2** is found in 84 to 89%, JPEG 75 included.
+- **Gemini 2.0 Flash** survives crops, resizing and screenshots (92 to 98%) but not JPEG 75
+  (17%): its JPEG statistic is weak.
+- **So-Fake's Imagen 3** set stays at about 65% because about a third of its images carry no
+  pattern at all (the portal check agrees); JPEG 75 removes the rest.
+- **App screenshots (RICO)** are the one real source well above 1%: 4 to 10% are flagged. Flat
+  interfaces with repeated elements correlate with the patterns more than photos do. Treat a hit
+  on a screenshot of an app or a web page with extra care.
 
 ## Check against Google's detector
 

@@ -11,9 +11,9 @@ the companies that use it. It runs on a laptop CPU, with no account, no API and 
 
 Version 0.1, December 2026. It knows three patterns: two from Google and one from OpenAI. The
 numbers so far come from the images it was designed on; the final test on images from sources
-it has never seen is still to come. The thresholds are still provisional: on the design set they
-flag up to 1.9% of real photos after JPEG 75, and the calibration that brings every condition to
-at most 1% is running. See [docs/RESULTS.md](docs/RESULTS.md).
+it has never seen is still to come. The thresholds are calibrated so that, under each of five
+edits, at most 1% of 1,150 real photos are flagged; screenshots of apps are the exception (up to
+10%). See [docs/RESULTS.md](docs/RESULTS.md).
 
 ## What it detects
 
@@ -88,6 +88,10 @@ agreed with this one on 9 of the 9 Google and control images checked so far.
   SynthID can be switched off in some products, and new models may use a pattern not added yet.
 - **Finding a pattern is strong evidence, not proof.** About 1 real photo in 100 can pass a
   threshold under some edits. Use it as one signal among others.
+- **Screenshots of apps and web pages are its weak spot.** Up to 1 in 10 is flagged on the design
+  set, against 1 in 100 for photos.
+- **JPEG hides the older Google pattern.** Gemini 2.0 Flash and Imagen 3 images are rarely found
+  after JPEG compression; the newer Google pattern and OpenAI's survive it.
 - **Strong edits defeat it.** A screenshot of a screenshot, heavy compression combined with a
   crop, or deliberate attacks can remove the pattern.
 - **Detection only.** This repository contains no code that removes, weakens or adds a watermark,
