@@ -1,0 +1,50 @@
+[project]
+name = "synthid-ai-watermark-detector"
+version = "0.1.0"
+description = "Offline detector of the fixed patterns SynthID leaves in AI-generated images (independent, not by Google)"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Arthur Warlop" }]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "pillow>=10.0", "scipy>=1.11"]
+keywords = ["synthid", "watermark", "ai-generated", "image-forensics", "detection"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+    "Intended Audience :: Science/Research",
+]
+
+[project.scripts]
+synthid-detector = "synthid_detector.cli:main"
+
+[project.urls]
+Repository = "https://github.com/ArthurWarlop/SynthID-AI-Watermark-Detector"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/synthid_detector"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8", "pyright>=1.1.390"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "strict"
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

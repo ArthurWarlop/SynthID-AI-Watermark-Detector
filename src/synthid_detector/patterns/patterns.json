@@ -1,0 +1,71 @@
+{
+  "format": 1,
+  "thresholds": {
+    "pce": 44.6,
+    "z": 4.1,
+    "calibrated_on": "provisional (prototype); see docs/RESULTS.md"
+  },
+  "jpeg_noise": {
+    "file": "jpeg_noise.npz",
+    "sha256": "ebec911bb22ccf20f8f40dc2bf05e149993118c3d11bf169c60a32f2769b84f3",
+    "built_from": {
+      "images": 400,
+      "dataset": "synthid-research-2026",
+      "list": "docs/pattern-sources/jpeg-noise.txt"
+    }
+  },
+  "patterns": [
+    {
+      "id": "google-b",
+      "company": "Google",
+      "models": [
+        "Nano Banana 2 (Gemini 3.1 Flash Image)",
+        "Nano Banana Pro (Gemini 3 Pro Image)",
+        "Imagen 4 (where watermarked)"
+      ],
+      "domain": "chroma_half",
+      "file": "google-b.npz",
+      "sha256": "745b579eefab3d076527758acff9be71f91f2ed5388941c21667fc8aa4a7c753",
+      "added": "2026-12-16",
+      "built_from": {
+        "images": 3312,
+        "dataset": "T2I-CoReBench Nano Banana 2 and Nano Banana Pro, 1024 px PNG",
+        "list": "docs/pattern-sources/google-b.txt"
+      }
+    },
+    {
+      "id": "google-a",
+      "company": "Google",
+      "models": [
+        "Gemini 2.0 Flash (image output)",
+        "Imagen 3 (where watermarked)"
+      ],
+      "domain": "chroma_half",
+      "file": "google-a.npz",
+      "sha256": "bf7ea909adfabc97f23e7ce1b49201f07cfbefe6004e968ec0d778093bceb9d4",
+      "added": "2026-12-16",
+      "built_from": {
+        "images": 2144,
+        "dataset": "T2I-CoReBench Gemini 2.0 Flash, stretched to 1024 x 1024",
+        "list": "docs/pattern-sources/google-a.txt"
+      }
+    },
+    {
+      "id": "openai-a",
+      "company": "OpenAI",
+      "models": [
+        "gpt-image-2",
+        "gpt-image-2.5"
+      ],
+      "domain": "rgb_half",
+      "file": "openai-a.npz",
+      "sha256": "99d9fe7d31117600213968a090e708af4bc7ea2ef7fbdb243506b8400718392e",
+      "added": "2026-12-16",
+      "built_from": {
+        "images": 200,
+        "dataset": "synthid-research-2026 gpt-image-2, 1254 px PNG",
+        "list": "docs/pattern-sources/openai-a.txt"
+      }
+    }
+  ]
+}

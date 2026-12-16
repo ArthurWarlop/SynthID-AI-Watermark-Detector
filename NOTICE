@@ -1,0 +1,8 @@
+SynthID-AI-Watermark-Detector
+Copyright 2026 Arthur Warlop
+
+This product is an independent project. It is not made, endorsed or checked by Google.
+"SynthID" is a trademark of Google LLC, used here only to name the watermark this tool detects.
+
+The pattern files in src/synthid_detector/patterns/ are averages computed from public image
+datasets; their sources and licences are listed in docs/PATTERNS.md.
