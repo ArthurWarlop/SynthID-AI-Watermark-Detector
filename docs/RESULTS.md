@@ -8,8 +8,8 @@ Wilson intervals in brackets.
 Version 0.2. These are **design numbers**: the thresholds are set on the same unwatermarked
 images the false-positive rates are reported on, and the watermarked images come from the same
 sources the patterns were learned from (other prompts, never the same images). The held-out test
-of version 0.1 on Qwen-Image-Bench is below; version 0.2's held-out test on MPAID's validation
-split is still to come.
+of version 0.1 on Qwen-Image-Bench and of version 0.2 on MPAID's validation split are below:
+neither reaches a level.
 
 Five edits: none (the image as is); a crop keeping 60 to 95% of each side; JPEG quality 75
 (4:2:0); half size; and a screenshot (rescaled by 0.6 to 1.4, with a border of 8 to 40 px on top,
@@ -73,7 +73,60 @@ What the table shows:
   interfaces with repeated elements correlate with the patterns more than photos do. Treat a hit
   on a screenshot of an app or a web page with extra care.
 
-## Held-out test (2026-12-16): level 1 not reached
+## Held-out test of version 0.2 (2026-12-18): no level reached
+
+The detector at commit `ff31ec9` (version 0.2.0), frozen, scored once on 3,403 images of MPAID's
+validation split (benchmark 2.0.0). The protocol was published before any image was scored
+([MPAID issue #125](https://github.com/ArthurWarlop/mpaid/issues/125#issuecomment-7807292269)).
+None of these images played a part in building or calibrating the detector. Images are tested as
+stored; `src95+` conditions are first saved as JPEG at quality 95.
+
+| Images | n | none | crop | jpeg75 | half | screenshot | src95+crop | src95+screenshot |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Nano Banana, pooled** | 1,025 | 64.9% [61.9, 67.7] | 50.9% [47.9, 54.0] | 19.7% [17.4, 22.3] | 63.8% [60.8, 66.7] | 58.2% [55.2, 61.2] | 25.2% [22.6, 27.9] | 42.6% [39.6, 45.7] |
+| Nano Banana, Treasure, unversioned folder (PNG) | 405 | 97.0% [94.9, 98.3] | 96.0% [93.7, 97.6] | 14.3% [11.2, 18.1] | 96.8% [94.6, 98.1] | 97.0% [94.9, 98.3] | 40.2% [35.6, 45.1] | 63.5% [58.7, 68.0] |
+| Nano Banana, Treasure, Pro folder (PNG) | 376 | 50.8% [45.8, 55.8] | 14.9% [11.7, 18.8] | 27.4% [23.1, 32.1] | 48.9% [43.9, 54.0] | 33.8% [29.2, 38.7] | 13.6% [10.5, 17.4] | 33.0% [28.4, 37.9] |
+| Nano Banana, So-Fake | 63 | 96.8% [89.1, 99.1] | 92.1% [82.7, 96.6] | 42.9% [31.4, 55.1] | 93.7% [84.8, 97.5] | 93.7% [84.8, 97.5] | 46.0% [34.3, 58.2] | 63.5% [51.1, 74.3] |
+| Nano Banana, OpenFake (mostly JPEG) | 181 | 11.0% [7.3, 16.5] | 10.5% [6.8, 15.8] | 7.7% [4.7, 12.6] | 10.5% [6.8, 15.8] | 9.9% [6.4, 15.2] | 8.3% [5.1, 13.2] | 8.8% [5.5, 13.9] |
+| Imagen, Treasure (Imagen 4) | 246 | 0.0% [0.0, 1.5] | 0.4% [0.1, 2.3] | 0.0% [0.0, 1.5] | 0.0% [0.0, 1.5] | 0.0% [0.0, 1.5] | 0.4% [0.1, 2.3] | 0.0% [0.0, 1.5] |
+| Imagen, So-Fake | 81 | 38.3% [28.4, 49.2] | 33.3% [24.0, 44.1] | 4.9% [1.9, 12.0] | 38.3% [28.4, 49.2] | 38.3% [28.4, 49.2] | 2.5% [0.7, 8.6] | 4.9% [1.9, 12.0] |
+| Imagen, Community Forensics | 61 | 0.0% [0.0, 5.9] | 0.0% [0.0, 5.9] | 3.3% [0.9, 11.2] | 1.6% [0.3, 8.7] | 1.6% [0.3, 8.7] | 0.0% [0.0, 5.9] | 1.6% [0.3, 8.7] |
+| gpt-image, Treasure | 150 | 0.7% [0.1, 3.7] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] | 0.7% [0.1, 3.7] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] |
+| Other generators (8, pooled) | 640 | 0.2% [0.0, 0.9] | 0.0% [0.0, 0.6] | 0.2% [0.0, 0.9] | 0.5% [0.2, 1.4] | 0.5% [0.2, 1.4] | 0.3% [0.1, 1.1] | 0.2% [0.0, 0.9] |
+| Real images (7 sources, pooled) | 1,200 | 0.8% [0.4, 1.4] | 0.4% [0.2, 1.0] | 0.3% [0.1, 0.9] | 0.8% [0.5, 1.5] | 0.4% [0.2, 1.0] | 0.6% [0.3, 1.2] | 0.3% [0.1, 0.9] |
+
+Every condition stays within the false-positive budget: at most 0.8% of real images and 0.9% of
+other generators' images are flagged in any of the ten conditions (largest: Qwen-Image after
+`src95+half`, 3 of 80; RICO app screenshots after `src95+crop`, 6 of 150). The detector
+abstained on 1.2% of the scored cases: images smaller than it needs, 16 real ones as stored and
+the rest after a crop or a halving. They count as not flagged.
+
+- **No level is reached.** 64.9% of unmodified Nano Banana images are found, against 95%.
+- **What holds:** square and near-square images at Google's own sizes, as generated. Treasure's
+  unversioned Nano Banana folder (its sizes, 1024 x 1024 to 1536 x 672, are those of the first
+  Nano Banana, Gemini 2.5 Flash Image) is found in 96 to 97% of cases as it is, cropped, halved or
+  screenshotted. So-Fake's Nano Banana, all 1024 x 1024, in 92 to 97%. The `google-b` pattern
+  therefore also covers the first Nano Banana. False positives hold on sources the detector never
+  saw.
+- **Wide and very large images:** Treasure's Nano Banana Pro images are 1408 x 768, 2816 x 1536 or
+  5632 x 3072: 23%, 63% and 71% of them are found unmodified. Every watermarked image of the
+  design set was square, so this is a gap in the design set, not a tuning error. Why wide Pro
+  images lose the pattern is not known yet.
+- **JPEG 75 does not carry over:** 93% on the design set, 20% here, and 14% on the unversioned
+  folder that is found at 97% unmodified. On that folder, 37 of 47 square images survive JPEG 75
+  but only 21 of 358 non-square ones: the JPEG statistic was learned on square 1024 px images
+  only.
+- **Images re-encoded before they were collected are lost:** OpenFake's Nano Banana images are
+  JPEGs at sizes Google does not generate (1280 x 704, 1920 x 1080): 0 of 156 found.
+- **Imagen and gpt-image:** Treasure's Imagen 4 and Community Forensics' Imagen images show no
+  pattern at any size, and Treasure's gpt-image images (most likely gpt-image-1, from before
+  OpenAI adopted SynthID) none either. Whether they carry SynthID at all is not known; the portal
+  check found some Imagen sets without it.
+
+MPAID's validation split has now been seen. A later version needs a design set with wide and
+large Nano Banana Pro images and non-square JPEGs, and another held-out source.
+
+## Held-out test of version 0.1 (2026-12-16): level 1 not reached
 
 The detector at commit `7efa643`, frozen, scored once on Qwen-Image-Bench's Google images
 (revision `d2493de`): every image whose ID is divisible by 5, 200 per folder. The protocol was

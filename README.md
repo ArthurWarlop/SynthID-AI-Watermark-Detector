@@ -12,10 +12,11 @@ the companies that use it. It runs on a laptop CPU, with no account, no API and 
 Version 0.2, December 2026. It knows three patterns: two from Google and one from OpenAI. The
 thresholds are calibrated so that, under each of ten test conditions, at most 1% of 1,150 real
 photos and 1% of images from generators without SynthID are flagged (screenshots of apps are the
-exception, up to 7%). Version 0.1 found 91% of Nano Banana images on a held-out set it never saw,
-short of the 95% I aim for, and lost most images already saved as JPEG once they were cropped or
-resized. Version 0.2 is built to fix that; its own held-out test is still to come. See
-[docs/RESULTS.md](docs/RESULTS.md).
+exception, up to 7%). On 3,403 held-out images it never saw, it stays within that budget, but finds
+only 65% of Nano Banana images, against the 95% I aim for. Square and near-square images at
+Google's own sizes are found in 96 to 97% of cases, also after a crop, a resize or a screenshot;
+wide or very large images, JPEG 75, and images already resized and saved as JPEG elsewhere are
+mostly missed. See [docs/RESULTS.md](docs/RESULTS.md).
 
 ## What it detects
 
@@ -25,7 +26,7 @@ carry a different fixed pattern, so the detector keeps one pattern per watermark
 
 | Pattern | Company | Models |
 |---|---|---|
-| `google-b` | Google | Nano Banana 2, Nano Banana Pro; Imagen 4 where watermarked |
+| `google-b` | Google | Nano Banana, Nano Banana 2, Nano Banana Pro; Imagen 4 where watermarked |
 | `google-a` | Google | Gemini 2.0 Flash; Imagen 3 where watermarked |
 | `openai-a` | OpenAI | gpt-image-2, gpt-image-2.5 |
 
@@ -98,10 +99,11 @@ agreed with this one on 9 of the 9 Google and control images checked so far.
   threshold under some edits. Use it as one signal among others.
 - **Screenshots of apps and web pages are its weak spot.** Up to 7 in 100 are flagged on the
   design set, against 1 in 100 for photos.
-- **JPEG is its main weakness.** Gemini 2.0 Flash and Imagen 3 images are rarely found after any
-  JPEG compression. For the newer Google models, images saved as JPEG and then cropped or resized
-  are found on the design set, but version 0.1 lost them on a held-out set, and version 0.2 has not
-  been held-out tested yet.
+- **JPEG is its main weakness.** On held-out images, about 1 in 5 Nano Banana images is found after
+  JPEG 75, and images that were resized and saved as JPEG before they reached you are mostly
+  missed. Gemini 2.0 Flash and Imagen 3 images are rarely found after any JPEG compression.
+- **Wide and very large images are often missed.** Only about half of Nano Banana Pro's wide images
+  (1408 x 768 to 5632 x 3072) are found, even unmodified.
 - **Strong edits defeat it.** A screenshot of a screenshot, heavy compression combined with a
   crop, or deliberate attacks can remove the pattern.
 - **Detection only.** This repository contains no code that removes, weakens or adds a watermark,
