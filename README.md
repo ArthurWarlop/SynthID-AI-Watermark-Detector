@@ -9,12 +9,13 @@ the companies that use it. It runs on a laptop CPU, with no account, no API and 
 
 ## Status
 
-Version 0.1, December 2026. It knows three patterns: two from Google and one from OpenAI. The
-thresholds are calibrated so that, under each of five edits, at most 1% of 1,150 real photos are
-flagged (screenshots of apps are the exception, up to 10%). On a held-out set it never saw, it
-finds 91% of Nano Banana images as they are, short of the 95% I aim for: PNG images are found in
-91 to 97% of cases, also after a crop, a resize or a screenshot, but images already saved as JPEG
-are mostly lost once they are also cropped or resized. See [docs/RESULTS.md](docs/RESULTS.md).
+Version 0.2, December 2026. It knows three patterns: two from Google and one from OpenAI. The
+thresholds are calibrated so that, under each of ten test conditions, at most 1% of 1,150 real
+photos and 1% of images from generators without SynthID are flagged (screenshots of apps are the
+exception, up to 7%). Version 0.1 found 91% of Nano Banana images on a held-out set it never saw,
+short of the 95% I aim for, and lost most images already saved as JPEG once they were cropped or
+resized. Version 0.2 is built to fix that; its own held-out test is still to come. See
+[docs/RESULTS.md](docs/RESULTS.md).
 
 ## What it detects
 
@@ -71,11 +72,17 @@ without one go through the whole search.
    detector correlates the image's noise with each pattern at every position (phase-only
    correlation, scored by the peak-to-correlation energy, PCE) and over a range of scales, which
    covers crops, resizes and screenshot borders.
-4. **JPEG.** Compression wipes out most of the pattern, so the Google patterns also have a second
-   statistic, a matched filter learned on compressed images. It works when the image was not
-   moved or resized.
-5. **Decision.** A pattern is found when its PCE or its JPEG statistic passes a threshold. The
-   thresholds are chosen so that at most 1% of real photos are flagged under each test condition.
+4. **Google's own sizes.** For the newer Google pattern, the detector also places the image,
+   unscaled, on each size Google generates at, so a crop keeps the pattern where it was. When the
+   image's shape matches one of those sizes after any flat border is trimmed, as in a screenshot,
+   it is resized back to that size and scored there too.
+5. **JPEG.** Compression wipes out most of the pattern, so the Google patterns also have a second
+   statistic, a matched filter learned on compressed images. It ignores the frequencies of JPEG's
+   8 x 8 block grid, which any JPEG has. For the newer Google pattern it is added to the PCE map,
+   so it also works after a crop or a rescale.
+6. **Decision.** A pattern is found when its PCE or its JPEG statistic passes a threshold. The
+   thresholds are chosen so that at most 1% of real photos, and 1% of images from generators
+   without SynthID, are flagged under each test condition.
 
 ## Results
 
@@ -89,10 +96,12 @@ agreed with this one on 9 of the 9 Google and control images checked so far.
   SynthID can be switched off in some products, and new models may use a pattern not added yet.
 - **Finding a pattern is strong evidence, not proof.** About 1 real photo in 100 can pass a
   threshold under some edits. Use it as one signal among others.
-- **Screenshots of apps and web pages are its weak spot.** Up to 1 in 10 is flagged on the design
-  set, against 1 in 100 for photos.
-- **JPEG is its main weakness.** An image saved as JPEG and then cropped or resized is usually
-  missed, and Gemini 2.0 Flash and Imagen 3 images are rarely found after any JPEG compression.
+- **Screenshots of apps and web pages are its weak spot.** Up to 7 in 100 are flagged on the
+  design set, against 1 in 100 for photos.
+- **JPEG is its main weakness.** Gemini 2.0 Flash and Imagen 3 images are rarely found after any
+  JPEG compression. For the newer Google models, images saved as JPEG and then cropped or resized
+  are found on the design set, but version 0.1 lost them on a held-out set, and version 0.2 has not
+  been held-out tested yet.
 - **Strong edits defeat it.** A screenshot of a screenshot, heavy compression combined with a
   crop, or deliberate attacks can remove the pattern.
 - **Detection only.** This repository contains no code that removes, weakens or adds a watermark,

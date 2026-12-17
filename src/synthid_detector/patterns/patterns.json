@@ -1,9 +1,13 @@
 {
   "format": 1,
   "thresholds": {
-    "pce": 72.0,
-    "z": 4.35,
-    "calibrated_on": "design set, docs/RESULTS.md (at most 1% of reals per condition)"
+    "pce": {
+      "google-a": 47.5,
+      "google-b": 47.0,
+      "openai-a": 74.5
+    },
+    "z": 4.1,
+    "calibrated_on": "design set, docs/RESULTS.md (at most 1% of real photos and 1% of other generators' images per condition)"
   },
   "jpeg_noise": {
     "file": "jpeg_noise.npz",

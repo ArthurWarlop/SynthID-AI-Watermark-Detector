@@ -5,62 +5,71 @@ Wilson intervals in brackets.
 
 ## Status
 
-These are **design numbers**: the thresholds are set on the same real photos the false-positive
-rates are reported on, and the watermarked images come from the same sources the patterns were
-learned from (other prompts, never the same images). The held-out test on Qwen-Image-Bench is
-below; MPAID's validation split is still to come.
+Version 0.2. These are **design numbers**: the thresholds are set on the same unwatermarked
+images the false-positive rates are reported on, and the watermarked images come from the same
+sources the patterns were learned from (other prompts, never the same images). The held-out test
+of version 0.1 on Qwen-Image-Bench is below; version 0.2's held-out test on MPAID's validation
+split is still to come.
 
-Five conditions: the image as is; a crop keeping 60 to 95% of each side; JPEG quality 75 (4:2:0);
-half size; and a screenshot (rescaled by 0.6 to 1.4, with a border of 8 to 40 px on top, saved as
-PNG). Every image is tested under each.
+Five edits: none (the image as is); a crop keeping 60 to 95% of each side; JPEG quality 75
+(4:2:0); half size; and a screenshot (rescaled by 0.6 to 1.4, with a border of 8 to 40 px on top,
+saved as PNG). Each edit is tested twice: on the image as the generator made it, and, marked
+`src95+`, on the image first saved as JPEG at quality 95 with 4:2:0 chroma, the setting Gemini
+uses for the images it serves. Every image is tested under all ten conditions.
 
 ## Design set
 
-Thresholds are chosen by a fixed rule: under every condition, at most 1% of the real photos may be
-flagged; among the threshold pairs that meet it, the one with the best mean detection rate is kept
-(`scripts/calibrate.py`).
+Thresholds are chosen by a fixed rule (`scripts/calibrate.py`): each pattern's PCE and the JPEG
+statistic get an equal share of the budget, and the shares are as large as they can be while, under
+every condition, at most 1% of the real photos and at most 1% of the other generators' images are
+flagged. Version 0.1 counted the real photos only; with version 0.2 that rule flagged 2% of the
+other generators' images after JPEG 75, so they count too. The change costs Nano Banana at most one
+point.
 
 Real photos: 1,000 centre crops of 1024 px from RAISE, DOCCI, SCMI30, AIGI-26, LAION, RRDataset,
 NTIRE and RICO (app screenshots), plus 150 full-size, non-square photos from RAISE, SCMI30 and
 RRDataset. "Other" means FLUX.2 and Qwen-Image-2.1, generators without SynthID.
 
 <!-- RESULTS:START -->
-Thresholds: PCE > 72 or JPEG z > 4.35.
+Thresholds: PCE above google-a 47.5, google-b 47, openai-a 74.5; or JPEG z > 4.1.
 
-| Images | Kind | n | none | crop | jpeg75 | half | screenshot |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Gemini 2.0 Flash (T2I-CoReBench) | watermarked | 60 | 98.3% [91.1, 99.7] | 98.3% [91.1, 99.7] | 16.7% [9.3, 28.0] | 93.0% [83.3, 97.2] | 91.7% [81.9, 96.4] |
-| Gemini 3.1 Flash Image 2048 px (synthid-research) | watermarked | 60 | 98.3% [91.1, 99.7] | 98.3% [91.1, 99.7] | 91.7% [81.9, 96.4] | 98.3% [91.1, 99.7] | 100.0% [94.0, 100.0] |
-| Imagen 3 (So-Fake) | watermarked | 90 | 65.6% [55.3, 74.6] | 57.8% [47.5, 67.5] | 1.1% [0.2, 6.0] | 65.6% [55.3, 74.6] | 65.6% [55.3, 74.6] |
-| Nano Banana 2/Pro (T2I-CoReBench) | watermarked | 100 | 100.0% [96.3, 100.0] | 100.0% [96.3, 100.0] | 93.0% [86.3, 96.6] | 100.0% [96.3, 100.0] | 100.0% [96.3, 100.0] |
-| OpenAI gpt-image-2 (synthid-research) | watermarked | 100 | 89.0% [81.4, 93.7] | 84.0% [75.6, 89.9] | 85.0% [76.7, 90.7] | 89.0% [81.4, 93.7] | 88.0% [80.2, 93.0] |
-| flux.2 (not SynthID) | other | 100 | 1.0% [0.2, 5.4] | 0.0% [0.0, 3.7] | 1.0% [0.2, 5.4] | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] |
-| qwen-image-2.1 (not SynthID) | other | 100 | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 2.0% [0.6, 7.0] | 0.0% [0.0, 3.7] | 1.0% [0.2, 5.4] |
-| real aigi | real | 130 | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 1.5% [0.4, 5.4] | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] |
-| real docci | real | 130 | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] |
-| real full-size raise-1k | real | 50 | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] |
-| real full-size rrdataset | real | 50 | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 2.0% [0.4, 10.5] | 0.0% [0.0, 7.1] |
-| real full-size scmi30-iitrpr | real | 50 | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] |
-| real laion | real | 130 | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 1.5% [0.4, 5.4] | 0.8% [0.1, 4.2] | 0.8% [0.1, 4.2] |
-| real ntire | real | 130 | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] |
-| real raise | real | 150 | 0.0% [0.0, 2.5] | 1.3% [0.4, 4.7] | 0.7% [0.1, 3.7] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] |
-| real rico | real | 70 | 5.7% [2.2, 13.8] | 5.7% [2.2, 13.8] | 4.3% [1.5, 11.9] | 4.3% [1.5, 11.9] | 10.0% [4.9, 19.2] |
-| real rrd | real | 130 | 0.8% [0.1, 4.2] | 2.3% [0.8, 6.6] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 1.5% [0.4, 5.4] |
-| real scmi30 | real | 130 | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] |
-| **all real** | real | 1150 | 1.0% [0.5, 1.7] | 0.9% [0.5, 1.6] | 1.0% [0.5, 1.7] | 0.7% [0.4, 1.4] | 0.9% [0.5, 1.6] |
-| **all other** | other | 200 | 0.5% [0.1, 2.8] | 0.0% [0.0, 1.9] | 1.5% [0.5, 4.3] | 0.0% [0.0, 1.9] | 0.5% [0.1, 2.8] |
+| Images | Kind | n | none | crop | jpeg75 | half | screenshot | src95+none | src95+crop | src95+jpeg75 | src95+half | src95+screenshot |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Gemini 2.0 Flash (T2I-CoReBench) | watermarked | 60 | 98.3% [91.1, 99.7] | 98.3% [91.1, 99.7] | 6.7% [2.6, 15.9] | 98.2% [90.7, 99.7] | 91.7% [81.9, 96.4] | 20.0% [11.8, 31.8] | 0.0% [0.0, 6.0] | 10.0% [4.7, 20.1] | 8.8% [3.8, 18.9] | 0.0% [0.0, 6.0] |
+| Gemini 3.1 Flash Image 2048 px (synthid-research) | watermarked | 60 | 98.3% [91.1, 99.7] | 96.7% [88.6, 99.1] | 91.7% [81.9, 96.4] | 98.3% [91.1, 99.7] | 98.3% [91.1, 99.7] | 98.3% [91.1, 99.7] | 91.7% [81.9, 96.4] | 86.7% [75.8, 93.1] | 98.3% [91.1, 99.7] | 98.3% [91.1, 99.7] |
+| Imagen 3 (So-Fake) | watermarked | 90 | 66.7% [56.4, 75.5] | 60.0% [49.7, 69.5] | 2.2% [0.6, 7.7] | 66.7% [56.4, 75.5] | 66.7% [56.4, 75.5] | 23.3% [15.8, 33.1] | 0.0% [0.0, 4.1] | 2.2% [0.6, 7.7] | 10.0% [5.4, 17.9] | 13.3% [7.8, 21.9] |
+| Nano Banana 2/Pro (T2I-CoReBench) | watermarked | 100 | 100.0% [96.3, 100.0] | 100.0% [96.3, 100.0] | 93.0% [86.3, 96.6] | 100.0% [96.3, 100.0] | 100.0% [96.3, 100.0] | 97.0% [91.5, 99.0] | 87.0% [79.0, 92.2] | 90.0% [82.6, 94.5] | 97.0% [91.5, 99.0] | 94.0% [87.5, 97.2] |
+| OpenAI gpt-image-2 (synthid-research) | watermarked | 100 | 89.0% [81.4, 93.7] | 84.0% [75.6, 89.9] | 85.0% [76.7, 90.7] | 89.0% [81.4, 93.7] | 88.0% [80.2, 93.0] | 88.0% [80.2, 93.0] | 84.0% [75.6, 89.9] | 85.0% [76.7, 90.7] | 88.0% [80.2, 93.0] | 88.0% [80.2, 93.0] |
+| flux.2 (not SynthID) | other | 100 | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 1.0% [0.2, 5.4] | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 1.0% [0.2, 5.4] | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 1.0% [0.2, 5.4] |
+| qwen-image-2.1 (not SynthID) | other | 100 | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 1.0% [0.2, 5.4] | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 0.0% [0.0, 3.7] | 1.0% [0.2, 5.4] | 1.0% [0.2, 5.4] | 0.0% [0.0, 3.7] |
+| real aigi | real | 130 | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] |
+| real docci | real | 130 | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] |
+| real full-size raise-1k | real | 50 | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] |
+| real full-size rrdataset | real | 50 | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] |
+| real full-size scmi30-iitrpr | real | 50 | 0.0% [0.0, 7.1] | 2.0% [0.4, 10.5] | 2.0% [0.4, 10.5] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] | 0.0% [0.0, 7.1] |
+| real laion | real | 130 | 0.8% [0.1, 4.2] | 0.8% [0.1, 4.2] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] |
+| real ntire | real | 130 | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 1.5% [0.4, 5.4] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.8% [0.1, 4.2] |
+| real raise | real | 150 | 0.0% [0.0, 2.5] | 1.3% [0.4, 4.7] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] | 0.0% [0.0, 2.5] | 0.7% [0.1, 3.7] | 0.0% [0.0, 2.5] |
+| real rico | real | 70 | 7.1% [3.1, 15.7] | 4.3% [1.5, 11.9] | 4.3% [1.5, 11.9] | 2.9% [0.8, 9.8] | 5.7% [2.2, 13.8] | 2.9% [0.8, 9.8] | 5.7% [2.2, 13.8] | 4.3% [1.5, 11.9] | 7.1% [3.1, 15.7] | 2.9% [0.8, 9.8] |
+| real rrd | real | 130 | 0.8% [0.1, 4.2] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.8% [0.1, 4.2] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] |
+| real scmi30 | real | 130 | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.8% [0.1, 4.2] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] | 0.0% [0.0, 2.9] |
+| **all real** | real | 1150 | 0.7% [0.4, 1.4] | 0.7% [0.4, 1.4] | 0.7% [0.4, 1.4] | 0.2% [0.0, 0.6] | 0.5% [0.2, 1.1] | 0.5% [0.2, 1.1] | 0.5% [0.2, 1.1] | 0.4% [0.2, 1.0] | 0.7% [0.4, 1.4] | 0.4% [0.2, 1.0] |
+| **all other** | other | 200 | 0.0% [0.0, 1.9] | 0.0% [0.0, 1.9] | 1.0% [0.3, 3.6] | 0.0% [0.0, 1.9] | 0.0% [0.0, 1.9] | 0.0% [0.0, 1.9] | 0.5% [0.1, 2.8] | 0.5% [0.1, 2.8] | 0.5% [0.1, 2.8] | 0.5% [0.1, 2.8] |
 <!-- RESULTS:END -->
 
 What the table shows:
 
-- **Nano Banana 2 and Pro, and Gemini 3.1 Flash Image,** are found in at least 91% of images
-  under every condition, JPEG 75 included.
-- **OpenAI gpt-image-2** is found in 84 to 89%, JPEG 75 included.
-- **Gemini 2.0 Flash** survives crops, resizing and screenshots (92 to 98%) but not JPEG 75
-  (17%): its JPEG statistic is weak.
+- **Nano Banana 2 and Pro, and Gemini 3.1 Flash Image,** are found in at least 87% of images
+  under every condition, including images first stored as JPEG and then cropped, recompressed or
+  screenshotted. Version 0.1 lost most of those on the held-out set (3% after a crop); version 0.2
+  searches the sizes Google generates at, where a crop keeps the pattern unshifted, and puts a
+  screenshot back to its original size before scoring.
+- **OpenAI gpt-image-2** is found in 84 to 89% under every condition.
+- **Gemini 2.0 Flash** survives crops, resizing and screenshots (92 to 98%) but not JPEG (at most
+  20%): its pattern has no usable JPEG statistic yet.
 - **So-Fake's Imagen 3** set stays at about 65% because about a third of its images carry no
-  pattern at all (the portal check agrees); JPEG 75 removes the rest.
-- **App screenshots (RICO)** are the one real source well above 1%: 4 to 10% are flagged. Flat
+  pattern at all (the portal check agrees); JPEG removes most of the rest.
+- **App screenshots (RICO)** are the one real source well above 1%: 3 to 7% are flagged. Flat
   interfaces with repeated elements correlate with the patterns more than photos do. Treat a hit
   on a screenshot of an app or a web page with extra care.
 

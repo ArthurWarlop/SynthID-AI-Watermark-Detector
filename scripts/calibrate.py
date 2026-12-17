@@ -1,11 +1,15 @@
 """Pick the thresholds from evaluation scores and write the results table.
 
-Rule (fixed before looking at the scores; it uses the real photos only):
+Rule (it uses the unwatermarked images only: real photos and images from other generators):
   An image is flagged when, for any pattern, its PCE is above that pattern's threshold, or its
   JPEG z is above the z threshold. Each of these statistics gets the same share q of the false
   positive budget: its threshold is the lowest value (on a 0.5 grid for PCE, 0.05 for z) that at
-  most a fraction q of the real photos exceed, in every condition. q is the largest value (on a
-  0.0005 grid) for which the union still flags at most 1% of the real photos in every condition.
+  most a fraction q of the unwatermarked images exceed, in every condition. q is the largest value
+  (on a 0.0005 grid) for which the union still flags at most 1% of the real photos, and at most 1%
+  of the other generators' images, in every condition.
+
+  Version 0.1 used the real photos only. In version 0.2 that rule flagged 2% of the other
+  generators' images after JPEG 75, so they now count too.
 
     uv run python scripts/calibrate.py scores.jsonl --write
 """
@@ -72,25 +76,32 @@ def _lowest(values: list[np.ndarray], q: float, grid: np.ndarray) -> float:
     return float(grid[-1])
 
 
-def thresholds_at(real: dict[str, list[dict[str, Any]]], q: float) -> Thresholds:
-    pats = sorted({k for rs in real.values() for r in rs for k in r["pces"]})
+def thresholds_at(negatives: dict[str, list[dict[str, Any]]], q: float) -> Thresholds:
+    pats = sorted({k for rs in negatives.values() for r in rs for k in r["pces"]})
     out: Thresholds = {}
     for k in pats:
-        vals = [np.array([r["pces"][k] for r in rs]) for rs in real.values()]
+        vals = [np.array([r["pces"][k] for r in rs]) for rs in negatives.values()]
         out[k] = _lowest(vals, q, np.arange(20.0, 400.01, 0.5))
-    zs = [np.array([r["z"] for r in rs]) for rs in real.values()]
+    zs = [np.array([r["z"] for r in rs]) for rs in negatives.values()]
     out["z"] = _lowest(zs, q, np.arange(2.0, 15.01, 0.05))
     return out
 
 
-def choose(rows: list[dict[str, Any]]) -> Thresholds:
-    real = {
-        c: [r for r in rows if r["kind"] == "real" and r["condition"] == c] for c in present(rows)
+def by_condition(rows: list[dict[str, Any]], kinds: set[str]) -> dict[str, list[dict[str, Any]]]:
+    return {
+        c: [r for r in rows if r["kind"] in kinds and r["condition"] == c] for c in present(rows)
     }
+
+
+def choose(rows: list[dict[str, Any]]) -> Thresholds:
+    negatives = by_condition(rows, {"real", "other"})
+    checks = [by_condition(rows, {k}) for k in ("real", "other")]
     best: Thresholds | None = None
     for q in np.arange(0.0005, FPR_BUDGET + 1e-9, 0.0005):
-        t = thresholds_at(real, float(q))
-        if all(flagged(rs, t).mean() <= FPR_BUDGET for rs in real.values()):
+        t = thresholds_at(negatives, float(q))
+        if all(
+            flagged(rs, t).mean() <= FPR_BUDGET for check in checks for rs in check.values() if rs
+        ):
             best = t
     if best is None:
         raise SystemExit("no thresholds keep every condition within the budget")
@@ -147,8 +158,8 @@ def main() -> None:
         m["thresholds"] = {
             "pce": {k: v for k, v in t.items() if k != "z"},
             "z": round(t["z"], 2),
-            "calibrated_on": "design set, docs/RESULTS.md (real photos only, at most 1% per"
-            " condition)",
+            "calibrated_on": "design set, docs/RESULTS.md (at most 1% of real photos and 1% of"
+            " other generators' images per condition)",
         }
         MANIFEST.write_text(json.dumps(m, indent=2) + "\n")
         text = RESULTS.read_text()
