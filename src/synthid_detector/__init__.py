@@ -7,7 +7,7 @@ removes, weakens or adds a watermark.
 from synthid_detector.detector import Detector, PatternScore, Result, detect
 from synthid_detector.patterns import Pattern, PatternSet, load_patterns
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Detector",
