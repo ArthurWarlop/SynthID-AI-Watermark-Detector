@@ -5,6 +5,10 @@
   correlation outside an 11 x 11 window around it. Phase-only means the image spectrum is divided
   by its magnitude first, so strong content frequencies do not drown the pattern. Under no match,
   PCE sits around 20 to 40 whatever the image; a match gives hundreds to tens of thousands.
+* ``combined_pce``: for patterns with a JPEG filter, the phase-only map and the whitened matched
+  filter map, each divided by its spread, are summed before the PCE. The phase-only map carries
+  clean images; the matched filter carries the low and middle frequencies that survive JPEG. The
+  matched-filter map is standardised separately at each shift modulo 8 (see ``grid_standardised``).
 * ``whitened_z``: a whitened matched filter read at zero shift only, in units of the spread of the
   whole correlation map. It survives JPEG better than the PCE search, but only when the image has
   not been moved, cropped or resized.
@@ -66,6 +70,20 @@ def phase_pce(x: F32, conj_template: C64) -> float:
     return pce_of(whitened_spectrum(x), conj_template, x.shape[-1])
 
 
+def notch_block_lines(filt: C64, shape: tuple[int, int], period: int = 8) -> C64:
+    """``filt`` (an rfft2 grid for a frame of ``shape``) with every frequency that is a multiple of
+    1/``period`` cycles per pixel along either axis set to zero. JPEG's 8 x 8 block edges put
+    their energy on these lines, and on the native grid every JPEG shares their position, so a
+    filter learned from JPEG-compressed images would otherwise answer to any JPEG."""
+    h, w = shape
+    if h % period or w % period:
+        return filt
+    out = filt.copy()
+    out[..., :: h // period, :] = 0
+    out[..., :, :: w // period] = 0
+    return out
+
+
 def whitened_z(x: F32, matched_filter: C64) -> float:
     """Zero-shift value of the whitened matched filter, over the spread of the correlation map."""
     c = np.asarray(
@@ -73,3 +91,42 @@ def whitened_z(x: F32, matched_filter: C64) -> float:
     ).sum(axis=0)
     sd = float(np.std(c))
     return float(c[0, 0]) / sd if sd > 0 else 0.0
+
+
+def _map(spec: C64, filt: C64, shape: tuple[int, int]) -> F32:
+    return np.asarray(sfft.irfft2(spec * filt, s=shape, axes=(-2, -1)), dtype=np.float32).sum(
+        axis=0
+    )
+
+
+def grid_standardised(c: F32, period: int = 8) -> F32:
+    """``c`` with each class of shifts modulo ``period`` (in both axes) brought to zero mean and
+    unit spread on its own. After JPEG, a matched filter answers more strongly at shifts where two
+    8 x 8 block grids line up; this judges those shifts against their own noise level."""
+    h, w = c.shape
+    if h % period or w % period:
+        sd = float(np.std(c))
+        return (c / sd).astype(np.float32) if sd > 0 else c
+    v = c.reshape(h // period, period, w // period, period)
+    m = v.mean(axis=(0, 2), keepdims=True)
+    sd = v.std(axis=(0, 2), keepdims=True)
+    return ((v - m) / np.where(sd > 0, sd, 1.0)).reshape(h, w).astype(np.float32)
+
+
+def combined_pce(
+    white: C64,
+    conj_template: C64,
+    shape: tuple[int, int],
+    spec2: C64 | None = None,
+    matched_filter: C64 | None = None,
+) -> float:
+    """PCE of the phase-only map, plus the grid-standardised matched-filter map when both of its
+    inputs are given."""
+    a = _map(white, conj_template, shape)
+    if spec2 is None or matched_filter is None:
+        return pce(a)
+    b = _map(spec2, matched_filter, shape)
+    sa = float(np.std(a))
+    if sa <= 0 or float(np.std(b)) <= 0:
+        return pce(a)
+    return pce(((a / sa) + grid_standardised(b)).astype(np.float32))

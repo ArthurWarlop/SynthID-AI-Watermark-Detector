@@ -15,6 +15,10 @@ from PIL import Image
 from synthid_detector.image import U8
 
 CONDITIONS = ("none", "crop", "jpeg75", "half", "screenshot")
+SOURCE_JPEG = "src95+"
+"""Prefix of a condition applied to the image first saved as JPEG quality 95 with 4:2:0 chroma,
+the settings Gemini uses for the JPEG files it serves (the same quantisation tables)."""
+ALL_CONDITIONS = CONDITIONS + tuple(SOURCE_JPEG + c for c in CONDITIONS)
 
 
 def _rng(key: str, condition: str) -> np.random.Generator:
@@ -29,6 +33,11 @@ def _resized(im: Image.Image, factor: float, method: Image.Resampling) -> Image.
 
 def apply(rgb: U8, condition: str, key: str) -> U8:
     """``rgb`` after ``condition``; ``key`` seeds the random parameters."""
+    if condition.startswith(SOURCE_JPEG):
+        buf = io.BytesIO()
+        Image.fromarray(rgb).save(buf, "JPEG", quality=95, subsampling=2, optimize=False)
+        rgb = np.asarray(Image.open(buf).convert("RGB"))
+        condition = condition[len(SOURCE_JPEG) :]
     im = Image.fromarray(rgb)
     r = _rng(key, condition)
     if condition == "none":

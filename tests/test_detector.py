@@ -15,9 +15,25 @@ from PIL import Image
 from synthid_detector import Detector, load_patterns
 from synthid_detector.build import pattern_template, remove_periodic, save_pattern
 from synthid_detector.cli import main
-from synthid_detector.conditions import CONDITIONS, apply
-from synthid_detector.correlate import pce, phase_pce, spectrum
-from synthid_detector.image import HALF, SIZE, blur, chroma_half, normalise, rgb_half
+from synthid_detector.conditions import ALL_CONDITIONS, CONDITIONS, SOURCE_JPEG, apply
+from synthid_detector.correlate import (
+    combined_pce,
+    grid_standardised,
+    notch_block_lines,
+    pce,
+    phase_pce,
+    spectrum,
+    whitened_spectrum,
+)
+from synthid_detector.image import (
+    HALF,
+    SIZE,
+    blur,
+    chroma_half,
+    normalise,
+    rgb_half,
+    trim_border,
+)
 from synthid_detector.patterns import sha256_file
 
 RNG = np.random.default_rng(0)
@@ -130,9 +146,84 @@ def test_shipped_patterns_load_and_verify() -> None:
     ps = load_patterns()
     ids = {p.id for p in ps.patterns}
     assert {"google-a", "google-b", "openai-a"} <= ids
-    assert ps.pce_threshold > 20
+    assert min(ps.pce_thresholds.values()) > 20
 
 
 def test_cli_lists_patterns(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["patterns"]) == 0
     assert "google-b" in capsys.readouterr().out
+
+
+def _with_manifest(src: Path, dst: Path, **changes: object) -> Path:
+    for f in src.iterdir():
+        (dst / f.name).write_bytes(f.read_bytes())
+    m = json.loads((dst / "patterns.json").read_text())
+    for k, v in changes.items():
+        if k == "thresholds":
+            m["thresholds"] = v
+        else:
+            m["patterns"][0][k] = v
+    (dst / "patterns.json").write_text(json.dumps(m))
+    return dst
+
+
+def test_trim_border_removes_flat_bars_only() -> None:
+    img = plain(5)[:300, :400]
+    framed = np.full((330, 410, 3), 128, np.uint8)
+    framed[25:325, 4:404] = img
+    assert np.array_equal(trim_border(framed), img)
+    assert trim_border(img).shape == img.shape
+    flat = np.full((64, 64, 3), 9, np.uint8)
+    assert trim_border(flat).shape == flat.shape
+
+
+def test_combined_pce_adds_a_second_map() -> None:
+    t = RNG.standard_normal((1, 64, 64)).astype(np.float32)
+    conj = np.conj(spectrum(t))
+    x = np.roll(t, (3, 7), axis=(1, 2)) + RNG.standard_normal((1, 64, 64)).astype(np.float32)
+    white = whitened_spectrum(x)
+    alone = combined_pce(white, conj, (64, 64))
+    assert alone == pytest.approx(phase_pce(x, conj), rel=1e-4)
+    both = combined_pce(white, conj, (64, 64), spectrum(x), conj)
+    assert both > 0
+
+
+def test_source_jpeg_conditions_reencode_first() -> None:
+    img = plain(6)[:256, :256]
+    assert len(ALL_CONDITIONS) == 2 * len(CONDITIONS)
+    out = apply(img, SOURCE_JPEG + "none", "k")
+    assert out.shape == img.shape and not np.array_equal(out, img)
+
+
+def test_per_pattern_thresholds(synthetic_set: Path, tmp_path: Path) -> None:
+    ps = load_patterns(
+        _with_manifest(synthetic_set, tmp_path, thresholds={"pce": {"test": 55.0}, "z": 9.0})
+    )
+    assert ps.pce_threshold("test") == 55.0
+    with pytest.raises(ValueError, match="no PCE threshold"):
+        load_patterns(
+            _with_manifest(synthetic_set, tmp_path, thresholds={"pce": {"x": 1.0}, "z": 9.0})
+        )
+
+
+def test_native_grid_finds_crops_and_rescaled_copies(synthetic_set: Path, tmp_path: Path) -> None:
+    det = Detector(load_patterns(_with_manifest(synthetic_set, tmp_path, native_grid=True)))
+    crop = marked(103)[101:871, 57:900]
+    hit = next(s for s in det.scores(crop) if s.pattern == "test")  # type: ignore[union-attr]
+    assert hit.detected and hit.native == "1024x1024"
+    small = np.asarray(Image.fromarray(marked(104)).resize((700, 700), Image.Resampling.BILINEAR))
+    shot = np.full((730, 700, 3), 200, np.uint8)
+    shot[30:] = small
+    hit = next(s for s in det.scores(shot) if s.pattern == "test")  # type: ignore[union-attr]
+    assert hit.detected and hit.native == "1024x1024 rescaled"
+
+
+def test_block_grid_notch_and_standardisation() -> None:
+    f = np.ones((64, 33), np.complex64)
+    n = notch_block_lines(f, (64, 64))
+    assert n[0, 5] == 0 and n[8, 5] == 0 and n[5, 8] == 0 and n[5, 5] == 1
+    c = RNG.standard_normal((64, 64)).astype(np.float32)
+    c[::8, ::8] += 50.0
+    g = grid_standardised(c)
+    assert abs(float(g[::8, ::8].mean())) < 1e-4
+    assert float(g[::8, ::8].std()) == pytest.approx(1.0, rel=1e-3)

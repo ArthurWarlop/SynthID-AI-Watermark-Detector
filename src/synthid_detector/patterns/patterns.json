@@ -31,7 +31,9 @@
         "images": 3312,
         "dataset": "T2I-CoReBench Nano Banana 2 and Nano Banana Pro, 1024 px PNG",
         "list": "docs/pattern-sources/google-b.txt"
-      }
+      },
+      "combine_jpeg": true,
+      "native_grid": true
     },
     {
       "id": "google-a",
