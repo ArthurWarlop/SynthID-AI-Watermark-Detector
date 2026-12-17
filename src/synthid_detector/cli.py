@@ -47,10 +47,11 @@ def _check(args: argparse.Namespace) -> int:
 
 def _patterns(args: argparse.Namespace) -> int:
     ps = load_patterns(args.patterns)
-    print(f"thresholds: PCE > {ps.pce_threshold:g} or JPEG z > {ps.z_threshold:g}")
+    print(f"JPEG statistic threshold: z > {ps.z_threshold:g}")
     for p in ps.patterns:
         jpeg = ", JPEG statistic" if p.has_jpeg else ""
-        print(f"{p.id:12s} {p.company:8s} {p.domain}{jpeg}: {', '.join(p.models)}")
+        t = ps.pce_threshold(p.id)
+        print(f"{p.id:12s} {p.company:8s} {p.domain}{jpeg}, PCE > {t:g}: {', '.join(p.models)}")
     return 0
 
 

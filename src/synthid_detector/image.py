@@ -98,17 +98,42 @@ def rgb_half(frame: U8, sigma: float = 1.0) -> F32:
     return planes - blur(planes, sigma)
 
 
+def chroma_sigma2(frame: U8) -> F32:
+    """Half-size chroma minus its sigma-2 blur, means removed: the matched-filter domain."""
+    ycc = np.asarray(Image.fromarray(frame).convert("YCbCr"), dtype=np.float32)[..., 1:]
+    c = _halve(np.ascontiguousarray(ycc.transpose(2, 0, 1)))
+    c = c - blur(c, 2.0)
+    return (c - c.mean(axis=(1, 2), keepdims=True)).astype(np.float32)
+
+
 def jpeg_domains(frame: U8) -> tuple[F32, F32]:
     """The two domains of the JPEG statistic: full-size RGB and half-size chroma, sigma 2."""
     x = np.ascontiguousarray(frame.astype(np.float32).transpose(2, 0, 1))
     r = x - blur(x, 2.0)
-    ycc = np.asarray(Image.fromarray(frame).convert("YCbCr"), dtype=np.float32)[..., 1:]
-    c = _halve(np.ascontiguousarray(ycc.transpose(2, 0, 1)))
-    c = c - blur(c, 2.0)
     r -= r.mean(axis=(1, 2), keepdims=True)
-    c -= c.mean(axis=(1, 2), keepdims=True)
-    return r, c
+    return r, chroma_sigma2(frame)
 
 
 DOMAINS = {"chroma_half": chroma_half, "rgb_half": rgb_half}
 """Residual domains a pattern can be searched in, by name."""
+
+
+def trim_border(rgb: U8, tolerance: int = 2, keep: int = 16) -> U8:
+    """``rgb`` without the flat rows and columns along its edges (a screenshot's bars or a
+    letterbox), unless that would leave fewer than ``keep`` pixels in a dimension."""
+    a = rgb.astype(np.int16)
+
+    def run(lines: NDArray[np.int16]) -> int:
+        n = 0
+        for line in lines:
+            if int(np.abs(line - line[0]).max()) > tolerance:
+                break
+            n += 1
+        return n
+
+    cols = a.transpose(1, 0, 2)
+    top, bottom, left, right = run(a), run(a[::-1]), run(cols), run(cols[::-1])
+    h, w = rgb.shape[:2]
+    if top + bottom > h - keep or left + right > w - keep:
+        return rgb
+    return rgb[top : h - bottom, left : w - right]

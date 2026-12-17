@@ -17,8 +17,8 @@ from typing import Any
 
 import numpy as np
 
-from synthid_detector.correlate import C64, spectrum
-from synthid_detector.image import DOMAINS, F32
+from synthid_detector.correlate import C64, notch_block_lines, spectrum
+from synthid_detector.image import DOMAINS, F32, HALF
 
 MANIFEST = "patterns.json"
 
@@ -34,6 +34,16 @@ class Pattern:
     conj_template: C64 = field(repr=False)
     jpeg_rgb: C64 | None = field(default=None, repr=False)
     jpeg_chroma: C64 | None = field(default=None, repr=False)
+    template: F32 | None = field(default=None, repr=False)
+    """The template in image space, for resampling to other frame sizes."""
+    jpeg_chroma_template: F32 | None = field(default=None, repr=False)
+    chroma_noise: F32 | None = field(default=None, repr=False)
+    """Power spectrum of JPEG-compressed negatives in the chroma domain (HALF x HALF//2+1)."""
+    combine_jpeg: bool = False
+    """Add the JPEG matched filter's map to the phase-only map before taking the PCE."""
+    native_grid: bool = False
+    """The pattern sits on the pixel grid of the NATIVE_SIZES outputs, so crops and uniformly
+    rescaled copies of those outputs are also searched on that grid."""
     info: dict[str, Any] = field(default_factory=dict[str, Any], repr=False)
 
     @property
@@ -44,9 +54,13 @@ class Pattern:
 @dataclass(frozen=True)
 class PatternSet:
     patterns: tuple[Pattern, ...]
-    pce_threshold: float
+    pce_thresholds: dict[str, float]
+    """PCE threshold per pattern id."""
     z_threshold: float
     info: dict[str, Any] = field(default_factory=dict[str, Any], repr=False)
+
+    def pce_threshold(self, pattern: str) -> float:
+        return self.pce_thresholds[pattern]
 
     def domains(self) -> list[str]:
         return sorted({p.domain for p in self.patterns})
@@ -98,13 +112,18 @@ def _load(folder: Path) -> PatternSet:
             raise ValueError(f"{entry['id']}: unknown domain {entry['domain']!r}")
         with np.load(_verified(folder, entry["file"], entry["sha256"])) as z:
             template = _f32(z["template"])
-            jr = jc = None
+            jr = jc = jct = None
             if "jpeg_rgb" in z.files and noise:
-                jr = (np.conj(spectrum(_f32(z["jpeg_rgb"]))) / noise["log_rgb"]).astype(
-                    np.complex64
+                jr = notch_block_lines(
+                    (np.conj(spectrum(_f32(z["jpeg_rgb"]))) / noise["log_rgb"]).astype(
+                        np.complex64
+                    ),
+                    (HALF, HALF),
                 )
-                jc = (np.conj(spectrum(_f32(z["jpeg_chroma"]))) / noise["log_chroma"]).astype(
-                    np.complex64
+                jct = _f32(z["jpeg_chroma"])
+                jc = notch_block_lines(
+                    (np.conj(spectrum(jct)) / noise["log_chroma"]).astype(np.complex64),
+                    (HALF, HALF),
                 )
         patterns.append(
             Pattern(
@@ -115,13 +134,31 @@ def _load(folder: Path) -> PatternSet:
                 conj_template=np.conj(spectrum(template)).astype(np.complex64),
                 jpeg_rgb=jr,
                 jpeg_chroma=jc,
-                info={k: v for k, v in entry.items() if k not in {"id", "company", "models"}},
+                template=template,
+                jpeg_chroma_template=jct,
+                chroma_noise=noise.get("log_chroma") if jct is not None else None,
+                combine_jpeg=bool(entry.get("combine_jpeg", False)) and jc is not None,
+                native_grid=bool(entry.get("native_grid", False)),
+                info={
+                    k: v
+                    for k, v in entry.items()
+                    if k not in {"id", "company", "models", "combine_jpeg", "native_grid"}
+                },
             )
         )
     thresholds = manifest["thresholds"]
+    pce = thresholds["pce"]
+    if isinstance(pce, dict):
+        per: dict[str, Any] = pce
+        missing = [p.id for p in patterns if p.id not in per]
+        if missing:
+            raise ValueError(f"no PCE threshold for {', '.join(missing)}")
+        pce_thresholds = {p.id: float(per[p.id]) for p in patterns}
+    else:
+        pce_thresholds = {p.id: float(pce) for p in patterns}
     return PatternSet(
         patterns=tuple(patterns),
-        pce_threshold=float(thresholds["pce"]),
+        pce_thresholds=pce_thresholds,
         z_threshold=float(thresholds["z"]),
         info={k: v for k, v in manifest.items() if k not in {"patterns", "thresholds"}},
     )

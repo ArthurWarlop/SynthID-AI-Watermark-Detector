@@ -9,29 +9,65 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from synthid_detector.correlate import pce_of, whitened_spectrum, whitened_z
+from synthid_detector.correlate import (
+    C64,
+    combined_pce,
+    notch_block_lines,
+    spectrum,
+    whitened_spectrum,
+    whitened_z,
+)
 from synthid_detector.image import (
     DOMAINS,
     F32,
     HALF,
     MIN_SIDE,
+    U8,
     ImageInput,
+    chroma_sigma2,
     jpeg_domains,
     load_rgb,
     normalise,
+    trim_border,
 )
 from synthid_detector.patterns import Pattern, PatternSet, load_patterns
 
 Scale = tuple[float, float]
+
+NATIVE_SIZES: tuple[tuple[int, int], ...] = (
+    (1024, 1024),
+    (832, 1248),
+    (1248, 832),
+    (864, 1184),
+    (1184, 864),
+    (896, 1152),
+    (1152, 896),
+    (768, 1344),
+    (1344, 768),
+    (672, 1536),
+    (1536, 672),
+    (1024, 1536),
+    (1536, 1024),
+)
+"""Output sizes (width, height) of the models covered, at about one megapixel. A crop of an image
+of one of these sizes keeps its pixel grid, so it is searched unscaled on a canvas of that size:
+no resampling, and far fewer hypotheses than the scale search."""
+
+ASPECT_TOLERANCE = 0.015
+"""How far (relative) an image's aspect ratio may be from a native size's to be rescaled to it."""
 
 
 @dataclass(frozen=True)
 class PatternScore:
     pattern: str
     pce: float
-    """Best phase-only PCE over every shift and searched scale."""
+    """Best PCE over every shift and searched scale (of the phase-only map, plus the JPEG matched
+    filter's map for patterns that combine them)."""
     scale: Scale
     """(horizontal, vertical) scale at which the best PCE was found."""
+    native: str | None
+    """Native canvas (width x height, "rescaled" when the image was resized back to it) where the
+    best PCE was found, if it came from that search."""
     z: float | None
     """Zero-shift whitened z of the JPEG statistic, for patterns that have one."""
     detected: bool
@@ -76,6 +112,30 @@ def reframe(planes: F32, scale: Scale) -> F32:
     return out
 
 
+def _resize_planes(planes: F32, h: int, w: int) -> F32:
+    if planes.shape[-2:] == (h, w):
+        return planes
+    return np.stack(
+        [
+            np.asarray(Image.fromarray(p, mode="F").resize((w, h), Image.Resampling.BILINEAR))
+            for p in planes
+        ]
+    ).astype(np.float32)
+
+
+def _resize_noise(noise: F32, h: int, w: int) -> F32:
+    """Resample a power spectrum on an rfft grid to the rfft grid of an h x w frame."""
+    shifted = np.fft.fftshift(noise, axes=-2)
+    out = _resize_planes(shifted, h, w // 2 + 1)
+    return np.fft.ifftshift(out, axes=-2)
+
+
+def _place(planes: F32, h: int, w: int) -> F32:
+    out = np.zeros((planes.shape[0], h, w), dtype=np.float32)
+    out[:, : planes.shape[1], : planes.shape[2]] = planes[:, :h, :w]
+    return out
+
+
 class Detector:
     """Offline detector of fixed SynthID-style patterns.
 
@@ -96,9 +156,77 @@ class Detector:
         self.early_exit = early_exit
         self.candidates = scale_candidates(step) if search else [(1.0, 1.0)]
         self.step = step
+        self._filters: dict[tuple[str, int, int], tuple[C64, C64 | None]] = {}
+
+    def _filters_for(self, p: Pattern, h: int, w: int) -> tuple[C64, C64 | None]:
+        """The pattern's phase-only template and matched filter for an h x w half-size frame."""
+        key = (p.id, h, w)
+        if key not in self._filters:
+            if (h, w) == (HALF, HALF) or p.template is None:
+                self._filters[key] = (p.conj_template, p.jpeg_chroma)
+            else:
+                t = np.conj(spectrum(_resize_planes(p.template, h, w))).astype(np.complex64)
+                mf: C64 | None = None
+                if p.jpeg_chroma_template is not None and p.chroma_noise is not None:
+                    jt = _resize_planes(p.jpeg_chroma_template, h, w)
+                    noise = _resize_noise(p.chroma_noise, h, w)
+                    mf = notch_block_lines(
+                        (np.conj(spectrum(jt)) / noise).astype(np.complex64), (h, w)
+                    )
+                self._filters[key] = (t, mf)
+        return self._filters[key]
+
+    def _on_canvas(
+        self,
+        sub: U8,
+        sizes: list[tuple[int, int]],
+        label: str,
+        best: dict[str, tuple[float, Scale, str | None]],
+    ) -> None:
+        """Score ``sub`` (even height and width) placed at the top-left of each native canvas."""
+        ps = [p for p in self.patterns.patterns if p.native_grid]
+        res = {d: DOMAINS[d](sub) for d in sorted({p.domain for p in ps})}
+        c2 = chroma_sigma2(sub) if any(p.combine_jpeg for p in ps) else None
+        for w, h in sizes:
+            hh, hw = h // 2, w // 2
+            whites = {d: whitened_spectrum(_place(r, hh, hw)) for d, r in res.items()}
+            spec2 = spectrum(_place(c2, hh, hw)) if c2 is not None else None
+            for p in ps:
+                t, mf = self._filters_for(p, hh, hw)
+                v = combined_pce(
+                    whites[p.domain], t, (hh, hw), spec2 if p.combine_jpeg else None, mf
+                )
+                if v > best[p.id][0]:
+                    best[p.id] = (v, (1.0, 1.0), label.format(w=w, h=h))
+
+    def _native(self, rgb: U8, best: dict[str, tuple[float, Scale, str | None]]) -> None:
+        """Search crops of the NATIVE_SIZES unscaled, over every shift and the four pixel phases."""
+        h0, w0 = rgb.shape[:2]
+        sizes = [
+            (w, h) for w, h in NATIVE_SIZES if w0 <= w and h0 <= h and 2 * w0 >= w and 2 * h0 >= h
+        ]
+        if not sizes:
+            return
+        for py in (0, 1):
+            for px in (0, 1):
+                sub = rgb[py:, px:]
+                sub = sub[: sub.shape[0] // 2 * 2, : sub.shape[1] // 2 * 2]
+                self._on_canvas(sub, sizes, "{w}x{h}", best)
+
+    def _rescaled(self, rgb: U8, best: dict[str, tuple[float, Scale, str | None]]) -> None:
+        """Undo a uniform rescale: trim flat borders (a screenshot's bars), and when the aspect
+        ratio left matches a native size's, resize the image back to that size and search it on
+        the native grid."""
+        sub = trim_border(rgb)
+        h0, w0 = sub.shape[:2]
+        for w, h in NATIVE_SIZES:
+            if (w0, h0) == (w, h) or abs((w0 / h0) / (w / h) - 1) > ASPECT_TOLERANCE:
+                continue
+            back = np.asarray(Image.fromarray(sub).resize((w, h), Image.Resampling.BICUBIC))
+            self._on_canvas(back, [(w, h)], "{w}x{h} rescaled", best)
 
     def _hit(self, p: Pattern, pce: float, z: float | None) -> bool:
-        return pce > self.patterns.pce_threshold or (
+        return pce > self.patterns.pce_threshold(p.id) or (
             z is not None and z > self.patterns.z_threshold
         )
 
@@ -111,43 +239,58 @@ class Detector:
         residuals = {d: DOMAINS[d](frame) for d in self.patterns.domains()}
         zs: dict[str, float | None] = {p.id: None for p in self.patterns.patterns}
         jpeg_ps = [p for p in self.patterns.patterns if p.has_jpeg]
+        c2: F32 | None = None
         if jpeg_ps:
-            r, c = jpeg_domains(frame)
+            r, c2 = jpeg_domains(frame)
             for p in jpeg_ps:
                 assert p.jpeg_rgb is not None and p.jpeg_chroma is not None
-                zs[p.id] = (whitened_z(r, p.jpeg_rgb) + whitened_z(c, p.jpeg_chroma)) / np.sqrt(2)
-        best: dict[str, tuple[float, Scale]] = {
-            p.id: (0.0, (1.0, 1.0)) for p in self.patterns.patterns
+                zs[p.id] = (whitened_z(r, p.jpeg_rgb) + whitened_z(c2, p.jpeg_chroma)) / np.sqrt(2)
+        best: dict[str, tuple[float, Scale, str | None]] = {
+            p.id: (0.0, (1.0, 1.0), None) for p in self.patterns.patterns
         }
+
+        def found() -> bool:
+            return any(self._hit(p, best[p.id][0], zs[p.id]) for p in self.patterns.patterns)
+
+        if self.search and any(p.native_grid for p in self.patterns.patterns):
+            self._native(rgb, best)
+            self._rescaled(rgb, best)
 
         def evaluate(scale: Scale) -> float:
             top = 0.0
+            spec2 = spectrum(reframe(c2, scale)) if c2 is not None else None
             for domain, planes in residuals.items():
                 white = whitened_spectrum(reframe(planes, scale))
                 for p in self.patterns.patterns:
                     if p.domain != domain:
                         continue
-                    v = pce_of(white, p.conj_template, HALF)
+                    v = combined_pce(
+                        white,
+                        p.conj_template,
+                        (HALF, HALF),
+                        spec2 if p.combine_jpeg else None,
+                        p.jpeg_chroma,
+                    )
                     if v > best[p.id][0]:
-                        best[p.id] = (v, scale)
+                        best[p.id] = (v, scale, None)
                     top = max(top, v)
             return top
 
         coarse: list[tuple[float, Scale]] = []
-        for scale in self.candidates:
-            coarse.append((evaluate(scale), scale))
-            if self.early_exit and any(
-                self._hit(p, best[p.id][0], zs[p.id]) for p in self.patterns.patterns
-            ):
-                break
-        else:
-            if self.search:
-                self._refine(sorted(coarse, reverse=True)[:3], evaluate)
+        if not (self.early_exit and found()):
+            for scale in self.candidates:
+                coarse.append((evaluate(scale), scale))
+                if self.early_exit and found():
+                    break
+            else:
+                if self.search:
+                    self._refine(sorted(coarse, reverse=True)[:3], evaluate)
         return tuple(
             PatternScore(
                 pattern=p.id,
                 pce=best[p.id][0],
                 scale=best[p.id][1],
+                native=best[p.id][2],
                 z=zs[p.id],
                 detected=self._hit(p, best[p.id][0], zs[p.id]),
             )
