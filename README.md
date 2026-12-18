@@ -82,9 +82,9 @@ pattern stops early; an image without one goes through the whole search.
   <img alt="Held-out test of version 0.2. Found: all Nano Banana images 64.9%, first Nano Banana as generated 97.0%, So-Fake Nano Banana 96.8%, Nano Banana Pro wide and large 50.8%, Nano Banana re-saved as JPEG 11.0%. Flagged: real photos 0.8%, other generators 0.2%." src="docs/assets/held-out-light.svg" width="860">
 </picture>
 
-These are **held-out** numbers: version 0.2 was frozen, the test was announced in public
-([protocol](https://github.com/ArthurWarlop/mpaid/issues/125#issuecomment-7807292269)), and then
-3,403 images it had never seen were scored once.
+These are **held-out** numbers: version 0.2 was frozen, the test protocol was written down first
+([docs/PROTOCOLS.md](docs/PROTOCOLS.md)), and then 3,403 images from public datasets it had never
+seen were scored once.
 
 On images as Google makes them, at Google's own sizes, it finds nearly all of them: 97% of the
 first Nano Banana's images and 97% of So-Fake's Nano Banana images. Two kinds of image pull the
@@ -264,5 +264,4 @@ request. The figures in this README are drawn by `scripts/readme_figures.py` fro
 ## Licence
 
 Apache-2.0 ([LICENSE](LICENSE)). Pattern sources and their licences are in
-[docs/PATTERNS.md](docs/PATTERNS.md). It grew out of [MPAID](https://github.com/ArthurWarlop/mpaid),
-an open, local-first AI-image detector.
+[docs/PATTERNS.md](docs/PATTERNS.md).
