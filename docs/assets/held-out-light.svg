@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="476" viewBox="0 0 860 476" role="img" aria-label="Held-out detection rates of version 0.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<text x="0.0" y="22.0" font-size="18" fill="#191919" font-weight="600">Held-out test of version 0.2</text>
+<text x="0.0" y="44.0" font-size="13" fill="#666666">Share of images flagged as carrying SynthID, as stored. 3,403 images the detector never saw, scored once.</text>
+<text x="0.0" y="66.0" font-size="13" fill="#666666">Bars: share flagged. Whiskers: 95% interval.</text>
+<text x="0.0" y="98.0" font-size="11" fill="#666666" letter-spacing="0.6">GOOGLE IMAGES, SHOULD BE FOUND</text>
+<text x="0.0" y="346.0" font-size="11" fill="#666666" letter-spacing="0.6">NO SYNTHID, SHOULD NOT BE FLAGGED</text>
+<line x1="300.0" y1="106" x2="300.0" y2="446" stroke="#e1e4e8" stroke-width="1"/>
+<text x="300.0" y="464.0" font-size="11" fill="#666666" text-anchor="middle">0%</text>
+<line x1="417.5" y1="106" x2="417.5" y2="446" stroke="#e1e4e8" stroke-width="1"/>
+<text x="417.5" y="464.0" font-size="11" fill="#666666" text-anchor="middle">25%</text>
+<line x1="535.0" y1="106" x2="535.0" y2="446" stroke="#e1e4e8" stroke-width="1"/>
+<text x="535.0" y="464.0" font-size="11" fill="#666666" text-anchor="middle">50%</text>
+<line x1="652.5" y1="106" x2="652.5" y2="446" stroke="#e1e4e8" stroke-width="1"/>
+<text x="652.5" y="464.0" font-size="11" fill="#666666" text-anchor="middle">75%</text>
+<line x1="770.0" y1="106" x2="770.0" y2="446" stroke="#e1e4e8" stroke-width="1"/>
+<text x="770.0" y="464.0" font-size="11" fill="#666666" text-anchor="middle">100%</text>
+<text x="0.0" y="124.0" font-size="13" fill="#191919" font-weight="600">All Nano Banana images</text>
+<text x="0.0" y="141.0" font-size="11" fill="#666666">4 sources pooled &#183; n = 1,025</text>
+<path d="M300.0,116.0 h301.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-301.0 z" fill="#00b894"/>
+<path d="M590.9,120.0 v10 M590.9,125.0 H618.2 M618.2,120.0 v10" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="626.2" y="129.5" font-size="13" fill="#191919" font-weight="600">64.9%</text>
+<text x="0.0" y="168.0" font-size="13" fill="#191919" font-weight="400">First Nano Banana, as generated</text>
+<text x="0.0" y="185.0" font-size="11" fill="#666666">Treasure, PNG &#183; n = 405</text>
+<path d="M300.0,160.0 h451.9 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-451.9 z" fill="#257de0"/>
+<path d="M746.0,164.0 v10 M746.0,169.0 H762.0 M762.0,164.0 v10" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="770.0" y="173.5" font-size="13" fill="#191919" font-weight="600">97.0%</text>
+<text x="0.0" y="212.0" font-size="13" fill="#191919" font-weight="400">Nano Banana, 1024 &#215; 1024</text>
+<text x="0.0" y="229.0" font-size="11" fill="#666666">So-Fake &#183; n = 63</text>
+<path d="M300.0,204.0 h451.0 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-451.0 z" fill="#257de0"/>
+<path d="M718.8,208.0 v10 M718.8,213.0 H765.8 M765.8,208.0 v10" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="773.8" y="217.5" font-size="13" fill="#191919" font-weight="600">96.8%</text>
+<text x="0.0" y="256.0" font-size="13" fill="#191919" font-weight="400">Nano Banana Pro, wide and large</text>
+<text x="0.0" y="273.0" font-size="11" fill="#666666">Treasure, PNG &#183; n = 376</text>
+<path d="M300.0,248.0 h234.8 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-234.8 z" fill="#257de0"/>
+<path d="M515.3,252.0 v10 M515.3,257.0 H562.3 M562.3,252.0 v10" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="570.3" y="261.5" font-size="13" fill="#191919" font-weight="600">50.8%</text>
+<text x="0.0" y="300.0" font-size="13" fill="#191919" font-weight="400">Nano Banana, re-saved as JPEG</text>
+<text x="0.0" y="317.0" font-size="11" fill="#666666">OpenFake, other sizes &#183; n = 181</text>
+<path d="M300.0,292.0 h47.7 a4.0,4.0 0 0 1 4.0,4.0 v10.0 a4.0,4.0 0 0 1 -4.0,4.0 h-47.7 z" fill="#257de0"/>
+<path d="M334.3,296.0 v10 M334.3,301.0 H377.6 M377.6,296.0 v10" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="385.6" y="305.5" font-size="13" fill="#191919" font-weight="600">11.0%</text>
+<text x="0.0" y="372.0" font-size="13" fill="#191919" font-weight="400">Real photos</text>
+<text x="0.0" y="389.0" font-size="11" fill="#666666">7 sources &#183; n = 1,200</text>
+<path d="M300.0,364.0 h1.9 a1.8799999999999955,1.8799999999999955 0 0 1 1.8799999999999955,1.8799999999999955 v14.2 a1.8799999999999955,1.8799999999999955 0 0 1 -1.8799999999999955,1.8799999999999955 h-1.9 z" fill="#f47230"/>
+<path d="M301.9,368.0 v10 M301.9,373.0 H306.6 M306.6,368.0 v10" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="314.6" y="377.5" font-size="13" fill="#191919" font-weight="600">0.8%</text>
+<text x="0.0" y="416.0" font-size="13" fill="#191919" font-weight="400">Images from other generators</text>
+<text x="0.0" y="433.0" font-size="11" fill="#666666">8 models without SynthID &#183; n = 640</text>
+<path d="M300.0,408.0 h1.0 a1.0,1.0 0 0 1 1.0,1.0 v16.0 a1.0,1.0 0 0 1 -1.0,1.0 h-1.0 z" fill="#f47230"/>
+<path d="M300.0,412.0 v10 M300.0,417.0 H304.2 M304.2,412.0 v10" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="312.2" y="421.5" font-size="13" fill="#191919" font-weight="600">0.2%</text>
+<line x1="746.5" y1="106" x2="746.5" y2="320" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="746.5" y="98.0" font-size="11" fill="#666666" text-anchor="middle">95% target</text>
+</svg>
