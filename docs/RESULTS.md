@@ -8,8 +8,8 @@ Wilson intervals in brackets.
 Version 0.2. These are **design numbers**: the thresholds are set on the same unwatermarked
 images the false-positive rates are reported on, and the watermarked images come from the same
 sources the patterns were learned from (other prompts, never the same images). The held-out test
-of version 0.1 on Qwen-Image-Bench and of version 0.2 on MPAID's validation split are below:
-neither reaches a level.
+of version 0.1 on Qwen-Image-Bench and of version 0.2 on 3,403 images from other public datasets
+are below: neither reaches a level.
 
 Five edits: none (the image as is); a crop keeping 60 to 95% of each side; JPEG quality 75
 (4:2:0); half size; and a screenshot (rescaled by 0.6 to 1.4, with a border of 8 to 40 px on top,
@@ -75,9 +75,9 @@ What the table shows:
 
 ## Held-out test of version 0.2 (2026-12-18): no level reached
 
-The detector at commit `ff31ec9` (version 0.2.0), frozen, scored once on 3,403 images of MPAID's
-validation split (benchmark 2.0.0). The protocol was published before any image was scored
-([MPAID issue #125](https://github.com/ArthurWarlop/mpaid/issues/125#issuecomment-7807292269)).
+The detector at commit `ff31ec9` (version 0.2.0), frozen, scored once on 3,403 images from public
+datasets. The protocol was fixed before any image was scored
+([PROTOCOLS.md](PROTOCOLS.md#version-02-fixed-2026-12-17-1321-utc)).
 None of these images played a part in building or calibrating the detector. Images are tested as
 stored; `src95+` conditions are first saved as JPEG at quality 95.
 
@@ -123,15 +123,15 @@ the rest after a crop or a halving. They count as not flagged.
   OpenAI adopted SynthID) none either. Whether they carry SynthID at all is not known; the portal
   check found some Imagen sets without it.
 
-MPAID's validation split has now been seen. A later version needs a design set with wide and
+This held-out set has now been seen. A later version needs a design set with wide and
 large Nano Banana Pro images and non-square JPEGs, and another held-out source.
 
 ## Held-out test of version 0.1 (2026-12-16): level 1 not reached
 
 The detector at commit `7efa643`, frozen, scored once on Qwen-Image-Bench's Google images
 (revision `d2493de`): every image whose ID is divisible by 5, 200 per folder. The protocol was
-published before any image was scored
-([MPAID issue #125](https://github.com/ArthurWarlop/mpaid/issues/125#issuecomment-7781564465)).
+fixed before any image was scored
+([PROTOCOLS.md](PROTOCOLS.md#version-01-fixed-2026-12-16-1835-utc)).
 None of these images played a part in building or calibrating the detector. Every image is
 1024 x 1024; some are stored as JPEG at high quality (their first quantisation step is 2).
 
