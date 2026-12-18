@@ -2,11 +2,11 @@
   "format": 1,
   "thresholds": {
     "pce": {
-      "google-a": 47.5,
-      "google-b": 47.0,
+      "google-a": 45.5,
+      "google-b": 46.5,
       "openai-a": 74.5
     },
-    "z": 4.1,
+    "z": 3.95,
     "calibrated_on": "design set, docs/RESULTS.md (at most 1% of real photos and 1% of other generators' images per condition)"
   },
   "jpeg_noise": {

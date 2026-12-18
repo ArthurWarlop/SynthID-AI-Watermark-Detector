@@ -1,6 +1,6 @@
 [project]
 name = "synthid-ai-watermark-detector"
-version = "0.2.0"
+version = "0.3.0"
 description = "Offline detector of the fixed patterns SynthID leaves in AI-generated images (independent, not by Google)"
 readme = "README.md"
 license = "Apache-2.0"
