@@ -218,6 +218,23 @@ def test_native_grid_finds_crops_and_rescaled_copies(synthetic_set: Path, tmp_pa
     assert hit.detected and hit.native == "1024x1024 rescaled"
 
 
+def test_native_grid_finds_crops_of_wide_images(synthetic_set: Path, tmp_path: Path) -> None:
+    det = Detector(load_patterns(_with_manifest(synthetic_set, tmp_path, native_grid=True)))
+    w, h = 1376, 768  # Nano Banana 2 and Pro at 16:9: the pattern is stretched to the frame
+    up = np.repeat(np.repeat(PATTERN, 2, 0), 2, 1)
+    wide = np.stack(
+        [
+            np.asarray(Image.fromarray(up[..., c]).resize((w, h), Image.Resampling.BILINEAR))
+            for c in range(3)
+        ],
+        -1,
+    )
+    img = np.clip(content(105, w)[:h] + 4.0 * wide, 0, 255).astype(np.uint8)
+    crop = img[83:701, 131:1190]
+    hit = next(s for s in det.scores(crop) if s.pattern == "test")  # type: ignore[union-attr]
+    assert hit.detected and hit.native == f"{w}x{h}"
+
+
 def test_block_grid_notch_and_standardisation() -> None:
     f = np.ones((64, 33), np.complex64)
     n = notch_block_lines(f, (64, 64))

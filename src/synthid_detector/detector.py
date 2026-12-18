@@ -35,7 +35,9 @@ from synthid_detector.patterns import Pattern, PatternSet, load_patterns
 Scale = tuple[float, float]
 
 NATIVE_SIZES: tuple[tuple[int, int], ...] = (
+    # Every model: 1:1
     (1024, 1024),
+    # Nano Banana (Gemini 2.5 Flash Image)
     (832, 1248),
     (1248, 832),
     (864, 1184),
@@ -48,10 +50,28 @@ NATIVE_SIZES: tuple[tuple[int, int], ...] = (
     (1536, 672),
     (1024, 1536),
     (1536, 1024),
+    # Nano Banana 2 (Gemini 3.1 Flash Image) and Nano Banana Pro (Gemini 3 Pro Image), 1K
+    (848, 1264),
+    (1264, 848),
+    (896, 1200),
+    (1200, 896),
+    (928, 1152),
+    (1152, 928),
+    (768, 1376),
+    (1376, 768),
+    (1584, 672),
+    (512, 2048),
+    (2048, 512),
+    (384, 3072),
+    (3072, 384),
+    # Nano Banana Pro at 16:9 as found in public image sets
+    (1408, 768),
 )
-"""Output sizes (width, height) of the models covered, at about one megapixel. A crop of an image
-of one of these sizes keeps its pixel grid, so it is searched unscaled on a canvas of that size:
-no resampling, and far fewer hypotheses than the scale search."""
+"""Output sizes (width, height) of the models covered, at about one megapixel, from Google's image
+generation documentation and from public image sets. A crop of an image of one of these sizes
+keeps its pixel grid, so it is searched unscaled on a canvas of that size: no resampling, and far
+fewer hypotheses than the scale search. A 2K or 4K image is resized back to the size with its
+aspect ratio and searched there."""
 
 ASPECT_TOLERANCE = 0.015
 """How far (relative) an image's aspect ratio may be from a native size's to be rescaled to it."""

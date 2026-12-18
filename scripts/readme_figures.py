@@ -20,6 +20,8 @@ import numpy as np
 
 ASSETS = Path(__file__).resolve().parent.parent / "docs" / "assets"
 PROFILES = ASSETS / "peak-profiles.json"
+MANIFEST = ASSETS.parent.parent / "src" / "synthid_detector" / "patterns" / "patterns.json"
+THRESHOLD = json.loads(MANIFEST.read_text())["thresholds"]["pce"]["google-b"]
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 THEMES: dict[str, dict[str, str]] = {
@@ -47,8 +49,8 @@ THEMES: dict[str, dict[str, str]] = {
 HELD_OUT: list[tuple[str, str, int, float, float, float, str]] = [
     ("Original Nano Banana images", "Treasure and So-Fake, own sizes", 468, 97.0, 95.0, 98.2, "wm"),
     (
-        "Original Nano Banana Pro, wide and large",
-        "Treasure, PNG, 1408 to 5632 px wide",
+        "Nano Banana Pro, wide and large",
+        "Treasure's copies, 1408 to 5632 px wide",
         376,
         50.8,
         45.8,
@@ -299,14 +301,24 @@ def peak(t: dict[str, str], prof: dict[str, Any]) -> str:
             py = top + ph - ph * min(vals[i], vmax) / vmax
             body.append(_text(px + 14, py + 14, "One sharp peak at zero shift", t["text"], 13))
             body.append(
-                _text(px + 14, py + 32, f"PCE {pce:,.0f}, threshold 47: found", t["muted"], 13)
+                _text(
+                    px + 14,
+                    py + 32,
+                    f"PCE {pce:,.0f}, threshold {THRESHOLD:g}: found",
+                    t["muted"],
+                    13,
+                )
             )
         else:
             mid = left + plot_w / 2 + 14
             body.append(_text(mid, top + ph - 82, "No peak anywhere", t["text"], 13))
             body.append(
                 _text(
-                    mid, top + ph - 64, f"PCE {pce:,.0f}, threshold 47: not found", t["muted"], 13
+                    mid,
+                    top + ph - 64,
+                    f"PCE {pce:,.0f}, threshold {THRESHOLD:g}: not found",
+                    t["muted"],
+                    13,
                 )
             )
         y0 = top + ph + 26
