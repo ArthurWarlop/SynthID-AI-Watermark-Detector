@@ -1,12 +1,16 @@
 """Draw the README's figures into docs/assets, in a light and a dark version.
 
-The numbers are copied from docs/RESULTS.md (held-out test of version 0.2); change them there
-first. The correlation profiles of the "peak" figure and the banner are kept in
-docs/assets/peak-profiles.json, so the figures can be redrawn without any image. To recompute
-them from a watermarked image and a real photo:
+The results are copied from docs/RESULTS.md (held-out test of version 0.2); change them there
+first. The figures that come from images keep their data in docs/assets, so every figure can be
+redrawn without any image: the correlation profiles of the "peak" figure and the banner in
+peak-profiles.json, and the pattern crops in pattern-crops.json. To recompute them:
 
     uv run python scripts/readme_figures.py --from-images NANO_BANANA.png REAL.png
+    uv run python scripts/readme_figures.py --average WATERMARKED.txt REAL.txt
     uv run python scripts/readme_figures.py
+
+WATERMARKED.txt and REAL.txt list one image path per line: at least 100 Nano Banana images, and
+the real photos to average.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ import numpy as np
 
 ASSETS = Path(__file__).resolve().parent.parent / "docs" / "assets"
 PROFILES = ASSETS / "peak-profiles.json"
+CROPS = ASSETS / "pattern-crops.json"
 MANIFEST = ASSETS.parent.parent / "src" / "synthid_detector" / "patterns" / "patterns.json"
 THRESHOLD = json.loads(MANIFEST.read_text())["thresholds"]["pce"]["google-b"]
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -43,47 +48,6 @@ THEMES: dict[str, dict[str, str]] = {
     },
 }
 
-# docs/RESULTS.md, "Held-out test of version 0.2": unmodified images, 95% Wilson intervals.
-# "Original Nano Banana images" pools Treasure's unversioned Nano Banana folder (405) and
-# So-Fake's Nano Banana (63), grouped after the scoring.
-HELD_OUT: list[tuple[str, str, int, float, float, float, str]] = [
-    ("Original Nano Banana images", "Treasure and So-Fake, own sizes", 468, 97.0, 95.0, 98.2, "wm"),
-    (
-        "Nano Banana Pro, wide and large",
-        "Treasure's copies, 1408 to 5632 px wide",
-        376,
-        50.8,
-        45.8,
-        55.8,
-        "wm",
-    ),
-    ("Nano Banana re-saved as JPEG by others", "OpenFake, resized", 181, 11.0, 7.3, 16.5, "wm"),
-    ("All of the above, pooled", "3 sources", 1025, 64.9, 61.9, 67.7, "pool"),
-    ("Real photos", "7 sources", 1200, 0.8, 0.4, 1.4, "neg"),
-    ("Images from other generators", "8 models without SynthID", 640, 0.2, 0.0, 0.9, "neg"),
-]
-TILES: list[tuple[str, str, str, str]] = [
-    ("97%", "of original Nano Banana images found", "468 images it never saw", "wm"),
-    ("96%", "still found after a crop, a resize", "or a screenshot (95.5 to 96.6%)", "wm"),
-    ("0.8%", "of real photos wrongly flagged", "1,200 photos, at most 0.8% per edit", "neg"),
-]
-
-EDITS = ["As generated", "Cropped", "Half size", "Screenshot", "JPEG 95", "JPEG 75"]
-EDIT_SERIES: list[tuple[str, str, list[tuple[float, float, float]]]] = [
-    (
-        "Original Nano Banana images, found (n = 468)",
-        "wm",
-        [(97.0, 95.0, 98.2), (95.5, 93.2, 97.0), (96.4, 94.3, 97.7), (96.6, 94.5, 97.9)]
-        + [(71.8, 67.6, 75.7), (18.2, 14.9, 21.9)],
-    ),
-    (
-        "Real photos, wrongly flagged (n = 1,200)",
-        "neg",
-        [(0.8, 0.4, 1.4), (0.4, 0.2, 1.0), (0.8, 0.5, 1.5), (0.4, 0.2, 1.0)]
-        + [(0.7, 0.3, 1.3), (0.3, 0.1, 0.9)],
-    ),
-]
-
 
 def _svg(w: int, h: int, body: list[str], label: str) -> str:
     return (
@@ -99,99 +63,126 @@ def _text(x: float, y: float, s: str, fill: str, size: int = 13, **kw: Any) -> s
     return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{fill}"{extra}>{s}</text>'
 
 
-def _bar_h(x0: float, y: float, w: float, h: float, fill: str) -> str:
-    """Horizontal bar: square at the baseline, 4 px rounded at the data end."""
-    w = max(w, 2.0)
-    r = min(4.0, w / 2, h / 2)
-    return (
-        f'<path d="M{x0:.1f},{y:.1f} h{w - r:.1f} a{r},{r} 0 0 1 {r},{r} v{h - 2 * r:.1f} '
-        f'a{r},{r} 0 0 1 {-r},{r} h{-(w - r):.1f} z" fill="{fill}"/>'
-    )
+# docs/RESULTS.md, "Held-out test of version 0.2": share found (%), 95% Wilson interval.
+# "Original Nano Banana images" pools Treasure's unversioned Nano Banana folder (405) and
+# So-Fake's Nano Banana (63), grouped after the scoring. JPEG 95 is `src95+none`.
+EDITS = ["As generated", "Cropped", "Half size", "Screenshot", "JPEG 95", "JPEG 75"]
+RESULTS: list[tuple[str, str, list[tuple[float, float, float]]]] = [
+    (
+        "Original Nano Banana images",
+        "Treasure and So-Fake, n = 468",
+        [(97.0, 95.0, 98.2), (95.5, 93.2, 97.0), (96.4, 94.3, 97.7), (96.6, 94.5, 97.9)]
+        + [(71.8, 67.6, 75.7), (18.2, 14.9, 21.9)],
+    ),
+    (
+        "Wide and large Nano Banana Pro",
+        "Treasure, n = 376",
+        [(50.8, 45.8, 55.8), (14.9, 11.7, 18.8), (48.9, 43.9, 54.0), (33.8, 29.2, 38.7)]
+        + [(48.1, 43.1, 53.2), (27.4, 23.1, 32.1)],
+    ),
+    (
+        "Nano Banana re-saved by others",
+        "OpenFake, n = 181",
+        [(11.0, 7.3, 16.5), (10.5, 6.8, 15.8), (10.5, 6.8, 15.8), (9.9, 6.4, 15.2)]
+        + [(9.4, 5.9, 14.5), (7.7, 4.7, 12.6)],
+    ),
+]
+# Sequential blue, 0% to 100%: the light theme fades to the page, the dark theme to its surface.
+RAMPS = {"light": ("#eef4fc", "#1f5fae"), "dark": ("#1c2633", "#2b6fc4")}
 
 
-def _bar_v(x: float, y0: float, w: float, h: float, fill: str) -> str:
-    """Column: square at the baseline ``y0``, 4 px rounded at the top."""
-    h = max(h, 2.0)
-    r = min(4.0, w / 2, h / 2)
-    return (
-        f'<path d="M{x:.1f},{y0:.1f} v{-(h - r):.1f} a{r},{r} 0 0 1 {r},{-r} h{w - 2 * r:.1f} '
-        f'a{r},{r} 0 0 1 {r},{r} v{h - r:.1f} z" fill="{fill}"/>'
-    )
+def _mix(a: str, b: str, f: float) -> str:
+    ca = [int(a[i : i + 2], 16) for i in (1, 3, 5)]
+    cb = [int(b[i : i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(ca, cb, strict=True))
 
 
-def held_out(t: dict[str, str]) -> str:
-    w, left, plot_w = 860, 300, 470
+def _luminance(c: str) -> float:
+    r, g, b = (int(c[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def results(t: dict[str, str], mode: str) -> str:
+    w, left, top = 860, 270, 96
+    cw, ch, gap = (w - left) / len(EDITS), 58, 2
+    lo, hi = RAMPS[mode]
     body = [
-        _text(0, 22, "Held-out test of version 0.2", t["text"], 18, font_weight="600"),
+        _text(0, 22, "How many Nano Banana images are found", t["text"], 18, font_weight="600"),
         _text(
             0,
             44,
-            "3,403 images from public datasets the detector never saw, scored once.",
+            "Held-out test of version 0.2: public images the detector never saw, scored once.",
             t["muted"],
             13,
         ),
-    ]
-    tile_w = w / len(TILES)
-    for i, (big, line1, line2, kind) in enumerate(TILES):
-        tx = i * tile_w
-        body.append(f'<rect x="{tx:.1f}" y="66" width="4" height="84" rx="2" fill="{t[kind]}"/>')
-        body.append(_text(tx + 16, 108, big, t["text"], 40, font_weight="700"))
-        body.append(_text(tx + 16, 128, line1, t["text"], 13))
-        body.append(_text(tx + 16, 146, line2, t["muted"], 12))
-    top, row = 186, 44
-    body.append(
         _text(
-            0,
-            top - 12,
-            "Share flagged as carrying SynthID, images as stored. Whiskers: 95% interval.",
-            t["muted"],
-            13,
-        )
-    )
-    groups = [("Nano Banana, should be found", 0, 4), ("No SynthID, should not be flagged", 4, 6)]
-    y = float(top)
-    ys: list[float] = []
-    for title, a, b in groups:
-        body.append(_text(0, y + 12, title.upper(), t["muted"], 11, letter_spacing="0.6"))
-        y += 22
-        for _ in range(a, b):
-            ys.append(y)
-            y += row
-        y += 10
-    bottom = y - 10
-    x = lambda v: left + plot_w * v / 100  # noqa: E731
-    for v in (0, 25, 50, 75, 100):
-        body.append(
-            f'<line x1="{x(v):.1f}" y1="{top + 20}" x2="{x(v):.1f}" y2="{bottom}" '
-            f'stroke="{t["grid"]}" stroke-width="1"/>'
-        )
-        body.append(_text(x(v), bottom + 18, f"{v}%", t["muted"], 11, text_anchor="middle"))
-    for (name, src, n, v, lo, hi, kind), yy in zip(HELD_OUT, ys, strict=True):
-        weight = "700" if yy == ys[0] else "400"
-        body.append(_text(0, yy + 14, name, t["text"], 13, font_weight=weight))
-        body.append(_text(0, yy + 31, f"{src} &#183; n = {n:,}", t["muted"], 11))
-        bh, by = 18, yy + 6
-        body.append(_bar_h(left, by, x(v) - left, bh, t[kind]))
-        cy = by + bh / 2
-        body.append(
-            f'<path d="M{x(lo):.1f},{cy - 5} v10 M{x(lo):.1f},{cy} H{x(hi):.1f} '
-            f'M{x(hi):.1f},{cy - 5} v10" stroke="{t["text"]}" stroke-width="1.5" fill="none"/>'
-        )
-        body.append(
-            _text(max(x(v), x(hi)) + 8, cy + 4.5, f"{v:.1f}%", t["text"], 13, font_weight="600")
-        )
-    return _svg(w, int(bottom + 30), body, "Held-out detection rates of version 0.2")
+            0, 62, "Each cell: share found after that edit, with its 95% interval.", t["muted"], 13
+        ),
+    ]
+    for j, name in enumerate(EDITS):
+        cx = left + cw * j + cw / 2
+        body.append(_text(cx, top - 10, name, t["text"], 13, text_anchor="middle"))
+    for i, (name, sub, cells) in enumerate(RESULTS):
+        y = top + i * (ch + gap)
+        weight = "600" if i == 0 else "400"
+        body.append(_text(0, y + ch / 2 - 2, name, t["text"], 14, font_weight=weight))
+        body.append(_text(0, y + ch / 2 + 16, sub, t["muted"], 12))
+        for j, (v, a, b) in enumerate(cells):
+            x = left + cw * j
+            fill = _mix(lo, hi, v / 100)
+            ink = "#ffffff" if _luminance(fill) < 0.55 else "#191919"
+            sub_ink = "#dce9f8" if ink == "#ffffff" else "#4d4d4d"
+            body.append(
+                f'<rect x="{x + gap / 2:.1f}" y="{y:.1f}" width="{cw - gap:.1f}" height="{ch}" '
+                f'rx="4" fill="{fill}"><title>{name}, {EDITS[j]}: {v:g}% [{a:g}, {b:g}]</title>'
+                "</rect>"
+            )
+            body.append(
+                _text(
+                    x + cw / 2,
+                    y + 28,
+                    f"{v:.0f}%",
+                    ink,
+                    18,
+                    text_anchor="middle",
+                    font_weight="600",
+                )
+            )
+            body.append(
+                _text(x + cw / 2, y + 46, f"{a:.0f} to {b:.0f}", sub_ink, 11, text_anchor="middle")
+            )
+    h = top + len(RESULTS) * (ch + gap) + 8
+    return _svg(w, int(h), body, "Share of Nano Banana images found by version 0.2 after each edit")
 
 
-def edits(t: dict[str, str]) -> str:
-    w, h = 860, 380
-    left, plot_top, plot_h, plot_w = 44, 112, 210, 800
-    base = plot_top + plot_h
+def _png_data(rgb: np.ndarray, scale: int) -> str:
+    import base64
+    import io
+
+    from PIL import Image
+
+    big = np.repeat(np.repeat(rgb, scale, 0), scale, 1)
+    buf = io.BytesIO()
+    Image.fromarray(big.astype(np.uint8)).save(buf, format="PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _diverging(v: np.ndarray, t: dict[str, str]) -> np.ndarray:
+    """Values in standard deviations to RGB: blue below zero, orange above, near-white at zero."""
+    hexes = (t["wm"], "#f2f2f2", t["neg"])
+    lo, mid, hi = (np.array([int(c[i : i + 2], 16) for i in (1, 3, 5)], float) for c in hexes)
+    f = np.clip(v / 2.0, -1.0, 1.0)[..., None]
+    return np.where(f < 0, mid + (lo - mid) * -f, mid + (hi - mid) * f)
+
+
+def pattern(t: dict[str, str], crops: dict[str, Any]) -> str:
+    w, size, top = 860, 152, 84
+    gap = (w - 5 * size) / 4
     body = [
         _text(
             0,
             22,
-            "Original Nano Banana images after common edits",
+            "The watermark appears as more images are averaged",
             t["text"],
             18,
             font_weight="600",
@@ -199,55 +190,72 @@ def edits(t: dict[str, str]) -> str:
         _text(
             0,
             44,
-            "Held-out, share flagged after each edit. JPEG 95 is the format Gemini serves its "
-            "images in.",
+            "The same 32 x 32 pixel corner of the fine colour noise (Cr), each pixel scaled to its",
+            t["muted"],
+            13,
+        ),
+        _text(
+            0,
+            62,
+            "spread: blue below zero, orange above. r: correlation with the pattern.",
             t["muted"],
             13,
         ),
     ]
-    lx = 0.0
-    for name, kind, _ in EDIT_SERIES:
-        body.append(f'<rect x="{lx}" y="62" width="12" height="12" rx="2" fill="{t[kind]}"/>')
-        body.append(_text(lx + 18, 72.5, name, t["text"], 12))
-        lx += 18 + 7.2 * len(name) + 26
-    y = lambda v: base - plot_h * v / 100  # noqa: E731
-    for v in (0, 25, 50, 75, 100):
+    for i, p in enumerate(crops["panels"]):
+        x = i * (size + gap)
+        rgb = _diverging(np.asarray(p["values"], float), t)
         body.append(
-            f'<line x1="{left}" y1="{y(v):.1f}" x2="{left + plot_w}" y2="{y(v):.1f}" '
-            f'stroke="{t["grid"]}" stroke-width="1"/>'
+            f'<image x="{x:.1f}" y="{top}" width="{size}" height="{size}" '
+            f'href="{_png_data(rgb, 8)}"/>'
         )
-        body.append(_text(left - 8, y(v) + 4, f"{v}%", t["muted"], 11, text_anchor="end"))
-    slot = plot_w / len(EDITS)
-    bw, gap = 24, 2
-    group_w = len(EDIT_SERIES) * bw + (len(EDIT_SERIES) - 1) * gap
-    for i, edit in enumerate(EDITS):
-        gx = left + slot * i + (slot - group_w) / 2
-        for j, (_, kind, vals) in enumerate(EDIT_SERIES):
-            v, lo, hi = vals[i]
-            bx = gx + j * (bw + gap)
-            body.append(_bar_v(bx, base, bw, base - y(v), t[kind]))
-            cx = bx + bw / 2
-            if kind != "neg":
-                body.append(
-                    f'<path d="M{cx - 4},{y(hi):.1f} h8 M{cx},{y(hi):.1f} V{y(lo):.1f} '
-                    f'M{cx - 4},{y(lo):.1f} h8" stroke="{t["text"]}" stroke-width="1.5" '
-                    f'fill="none"/>'
-                )
-            label = f"{v:.0f}" if v >= 10 else f"{v:.1f}"
-            body.append(_text(cx, min(y(v), y(hi)) - 6, label, t["text"], 11, text_anchor="middle"))
-        body.append(
-            _text(left + slot * (i + 0.5), base + 20, edit, t["text"], 13, text_anchor="middle")
-        )
-    body.append(
-        _text(
-            0,
-            h - 10,
-            "Whiskers: 95% interval. Images from other generators stay at or under 1% too.",
-            t["muted"],
-            12,
-        )
+        weight = "600" if p["key"] == "pattern" else "400"
+        body.append(_text(x, top + size + 22, p["label"], t["text"], 13, font_weight=weight))
+        body.append(_text(x, top + size + 40, p["note"], t["muted"], 12))
+    return _svg(w, top + size + 52, body, "The google-b pattern emerging from averaged image noise")
+
+
+def crops_from_images(watermarked: list[Path], real: list[Path]) -> dict[str, Any]:
+    """The same corner of the averaged Cr residual of 1, 10 and 100 images, the pattern, and real
+    photos; values in standard deviations of each average, and each average's correlation with
+    the whole pattern."""
+    from synthid_detector.build import remove_periodic
+    from synthid_detector.image import chroma_half, load_rgb, normalise
+    from synthid_detector.patterns import load_patterns
+
+    p = next(x for x in load_patterns().patterns if x.id == "google-b")
+    if p.template is None:
+        raise ValueError("google-b has no image-space template")
+    pat = np.asarray(p.template, np.float32)
+
+    def average(paths: list[Path]) -> np.ndarray:
+        acc = sum(chroma_half(normalise(load_rgb(q))) for q in paths)
+        return remove_periodic(np.asarray(acc, np.float32) / len(paths))
+
+    def corr(a: np.ndarray) -> float:
+        a, b = a - a.mean(), pat - pat.mean()
+        return float((a * b).sum() / np.sqrt((a * a).sum() * (b * b).sum()))
+
+    def panel(key: str, label: str, note: str, x: np.ndarray) -> dict[str, Any]:
+        c = x[1, CORNER, CORNER]
+        v = (c - c.mean()) / c.std()
+        return {"key": key, "label": label, "note": note, "values": np.round(v, 2).tolist()}
+
+    out = []
+    for n in (1, 10, 100):
+        a = average(watermarked[:n])
+        label = "1 Nano Banana image" if n == 1 else f"{n} images"
+        out.append(panel(f"wm{n}", label, f"r = {corr(a) + 0.0:.2f}", a))
+    out.append(panel("pattern", "The google-b pattern", "averaged over 3,312 images", pat))
+    a = average(real)
+    r = corr(a)
+    out.append(
+        panel("real", f"{len(real)} real photos", f"r = {0.0 if abs(r) < 0.005 else r:.2f}", a)
     )
-    return _svg(w, h, body, "Detection rates of version 0.2 after common edits")
+    return {"panels": out}
+
+
+CORNER = slice(240, 272)
 
 
 def _polyline(vals: list[float], x0: float, w: float, y0: float, h: float, vmax: float) -> str:
@@ -378,22 +386,29 @@ def profiles_from_images(watermarked: Path, real: Path) -> dict[str, Any]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--from-images", nargs=2, metavar=("WATERMARKED", "REAL"))
+    ap.add_argument("--average", nargs=2, metavar=("WATERMARKED_LIST", "REAL_LIST"))
     args = ap.parse_args()
     ASSETS.mkdir(parents=True, exist_ok=True)
     if args.from_images:
         prof = profiles_from_images(Path(args.from_images[0]), Path(args.from_images[1]))
         PROFILES.write_text(json.dumps(prof) + "\n")
+    if args.average:
+        lists = [[Path(x) for x in Path(f).read_text().split("\n") if x] for f in args.average]
+        CROPS.write_text(json.dumps(crops_from_images(lists[0], lists[1])) + "\n")
     prof = json.loads(PROFILES.read_text())
+    crops = json.loads(CROPS.read_text())
+    n = 0
     for mode, t in THEMES.items():
         figures = {
             "banner": banner(t, prof),
-            "held-out": held_out(t),
-            "edits": edits(t),
+            "results": results(t, mode),
+            "pattern": pattern(t, crops),
             "peak": peak(t, prof),
         }
         for name, svg in figures.items():
             (ASSETS / f"{name}-{mode}.svg").write_text(svg)
-    print(f"wrote {len(THEMES) * 4} figures to {ASSETS}")
+            n += 1
+    print(f"wrote {n} figures to {ASSETS}")
 
 
 if __name__ == "__main__":
