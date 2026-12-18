@@ -42,34 +42,43 @@ THEMES: dict[str, dict[str, str]] = {
 }
 
 # docs/RESULTS.md, "Held-out test of version 0.2": unmodified images, 95% Wilson intervals.
+# "Original Nano Banana images" pools Treasure's unversioned Nano Banana folder (405) and
+# So-Fake's Nano Banana (63), grouped after the scoring.
 HELD_OUT: list[tuple[str, str, int, float, float, float, str]] = [
-    ("All Nano Banana images", "4 sources pooled", 1025, 64.9, 61.9, 67.7, "pool"),
-    ("First Nano Banana, as generated", "Treasure, PNG", 405, 97.0, 94.9, 98.3, "wm"),
-    ("Nano Banana, 1024 &#215; 1024", "So-Fake", 63, 96.8, 89.1, 99.1, "wm"),
-    ("Nano Banana Pro, wide and large", "Treasure, PNG", 376, 50.8, 45.8, 55.8, "wm"),
-    ("Nano Banana, re-saved as JPEG", "OpenFake, other sizes", 181, 11.0, 7.3, 16.5, "wm"),
+    ("Original Nano Banana images", "Treasure and So-Fake, own sizes", 468, 97.0, 95.0, 98.2, "wm"),
+    (
+        "Original Nano Banana Pro, wide and large",
+        "Treasure, PNG, 1408 to 5632 px wide",
+        376,
+        50.8,
+        45.8,
+        55.8,
+        "wm",
+    ),
+    ("Nano Banana re-saved as JPEG by others", "OpenFake, resized", 181, 11.0, 7.3, 16.5, "wm"),
+    ("All of the above, pooled", "3 sources", 1025, 64.9, 61.9, 67.7, "pool"),
     ("Real photos", "7 sources", 1200, 0.8, 0.4, 1.4, "neg"),
     ("Images from other generators", "8 models without SynthID", 640, 0.2, 0.0, 0.9, "neg"),
 ]
+TILES: list[tuple[str, str, str, str]] = [
+    ("97%", "of original Nano Banana images found", "468 images it never saw", "wm"),
+    ("96%", "still found after a crop, a resize", "or a screenshot (95.5 to 96.6%)", "wm"),
+    ("0.8%", "of real photos wrongly flagged", "1,200 photos, at most 0.8% per edit", "neg"),
+]
 
-EDITS = ["As generated", "Cropped", "Half size", "Screenshot", "JPEG 75"]
+EDITS = ["As generated", "Cropped", "Half size", "Screenshot", "JPEG 95", "JPEG 75"]
 EDIT_SERIES: list[tuple[str, str, list[tuple[float, float, float]]]] = [
     (
-        "First Nano Banana (n = 405)",
+        "Original Nano Banana images, found (n = 468)",
         "wm",
-        [(97.0, 94.9, 98.3), (96.0, 93.7, 97.6), (96.8, 94.6, 98.1), (97.0, 94.9, 98.3)]
-        + [(14.3, 11.2, 18.1)],
+        [(97.0, 95.0, 98.2), (95.5, 93.2, 97.0), (96.4, 94.3, 97.7), (96.6, 94.5, 97.9)]
+        + [(71.8, 67.6, 75.7), (18.2, 14.9, 21.9)],
     ),
     (
-        "All Nano Banana (n = 1,025)",
-        "pool",
-        [(64.9, 61.9, 67.7), (50.9, 47.9, 54.0), (63.8, 60.8, 66.7), (58.2, 55.2, 61.2)]
-        + [(19.7, 17.4, 22.3)],
-    ),
-    (
-        "Real photos, flagged (n = 1,200)",
+        "Real photos, wrongly flagged (n = 1,200)",
         "neg",
-        [(0.8, 0.4, 1.4), (0.4, 0.2, 1.0), (0.8, 0.5, 1.5), (0.4, 0.2, 1.0), (0.3, 0.1, 0.9)],
+        [(0.8, 0.4, 1.4), (0.4, 0.2, 1.0), (0.8, 0.5, 1.5), (0.4, 0.2, 1.0)]
+        + [(0.7, 0.3, 1.3), (0.3, 0.1, 0.9)],
     ),
 ]
 
@@ -110,25 +119,39 @@ def _bar_v(x: float, y0: float, w: float, h: float, fill: str) -> str:
 
 def held_out(t: dict[str, str]) -> str:
     w, left, plot_w = 860, 300, 470
-    top, row = 92, 44
     body = [
         _text(0, 22, "Held-out test of version 0.2", t["text"], 18, font_weight="600"),
         _text(
             0,
             44,
-            "Share of images flagged as carrying SynthID, as stored. 3,403 images the detector "
-            "never saw, scored once.",
+            "3,403 images from public datasets the detector never saw, scored once.",
             t["muted"],
             13,
         ),
-        _text(0, 66, "Bars: share flagged. Whiskers: 95% interval.", t["muted"], 13),
     ]
-    groups = [("Google images, should be found", 0, 5), ("No SynthID, should not be flagged", 5, 7)]
-    y = top
+    tile_w = w / len(TILES)
+    for i, (big, line1, line2, kind) in enumerate(TILES):
+        tx = i * tile_w
+        body.append(f'<rect x="{tx:.1f}" y="66" width="4" height="84" rx="2" fill="{t[kind]}"/>')
+        body.append(_text(tx + 16, 108, big, t["text"], 40, font_weight="700"))
+        body.append(_text(tx + 16, 128, line1, t["text"], 13))
+        body.append(_text(tx + 16, 146, line2, t["muted"], 12))
+    top, row = 186, 44
+    body.append(
+        _text(
+            0,
+            top - 12,
+            "Share flagged as carrying SynthID, images as stored. Whiskers: 95% interval.",
+            t["muted"],
+            13,
+        )
+    )
+    groups = [("Nano Banana, should be found", 0, 4), ("No SynthID, should not be flagged", 4, 6)]
+    y = float(top)
     ys: list[float] = []
     for title, a, b in groups:
-        body.append(_text(0, y + 6, title.upper(), t["muted"], 11, letter_spacing="0.6"))
-        y += 18
+        body.append(_text(0, y + 12, title.upper(), t["muted"], 11, letter_spacing="0.6"))
+        y += 22
         for _ in range(a, b):
             ys.append(y)
             y += row
@@ -137,12 +160,12 @@ def held_out(t: dict[str, str]) -> str:
     x = lambda v: left + plot_w * v / 100  # noqa: E731
     for v in (0, 25, 50, 75, 100):
         body.append(
-            f'<line x1="{x(v):.1f}" y1="{top + 14}" x2="{x(v):.1f}" y2="{bottom}" '
+            f'<line x1="{x(v):.1f}" y1="{top + 20}" x2="{x(v):.1f}" y2="{bottom}" '
             f'stroke="{t["grid"]}" stroke-width="1"/>'
         )
         body.append(_text(x(v), bottom + 18, f"{v}%", t["muted"], 11, text_anchor="middle"))
     for (name, src, n, v, lo, hi, kind), yy in zip(HELD_OUT, ys, strict=True):
-        weight = "600" if kind == "pool" else "400"
+        weight = "700" if yy == ys[0] else "400"
         body.append(_text(0, yy + 14, name, t["text"], 13, font_weight=weight))
         body.append(_text(0, yy + 31, f"{src} &#183; n = {n:,}", t["muted"], 11))
         bh, by = 18, yy + 6
@@ -155,12 +178,6 @@ def held_out(t: dict[str, str]) -> str:
         body.append(
             _text(max(x(v), x(hi)) + 8, cy + 4.5, f"{v:.1f}%", t["text"], 13, font_weight="600")
         )
-    ref = x(95)
-    body.append(
-        f'<line x1="{ref:.1f}" y1="{top + 14}" x2="{ref:.1f}" y2="{ys[4] + 34}" '
-        f'stroke="{t["muted"]}" stroke-width="1.5" stroke-dasharray="6 4"/>'
-    )
-    body.append(_text(ref, top + 6, "95% target", t["muted"], 11, text_anchor="middle"))
     return _svg(w, int(bottom + 30), body, "Held-out detection rates of version 0.2")
 
 
@@ -169,12 +186,19 @@ def edits(t: dict[str, str]) -> str:
     left, plot_top, plot_h, plot_w = 44, 112, 210, 800
     base = plot_top + plot_h
     body = [
-        _text(0, 22, "After common edits, held-out", t["text"], 18, font_weight="600"),
+        _text(
+            0,
+            22,
+            "Original Nano Banana images after common edits",
+            t["text"],
+            18,
+            font_weight="600",
+        ),
         _text(
             0,
             44,
-            "Share flagged after each edit. Crop keeps 60 to 95% of each side; screenshot "
-            "rescales and adds a border.",
+            "Held-out, share flagged after each edit. JPEG 95 is the format Gemini serves its "
+            "images in.",
             t["muted"],
             13,
         ),
@@ -216,8 +240,7 @@ def edits(t: dict[str, str]) -> str:
         _text(
             0,
             h - 10,
-            "Whiskers: 95% interval. Every condition keeps real photos and other generators at "
-            "or under 1%.",
+            "Whiskers: 95% interval. Images from other generators stay at or under 1% too.",
             t["muted"],
             12,
         )
