@@ -101,6 +101,14 @@ other generators' images are flagged in any of the ten conditions (largest: Qwen
 abstained on 1.2% of the scored cases: images smaller than it needs, 16 real ones as stored and
 the rest after a crop or a halving. They count as not flagged.
 
+For the README, two rows are grouped after the scoring: Treasure's unversioned folder and So-Fake,
+the Nano Banana images still at the size the generator produced them, not resized or re-saved by
+others ("original Nano Banana images", n = 468: 405 PNG from Treasure; 35 PNG and 28 JPEG from
+So-Fake, all 1024 x 1024). The same scores, pooled: none 97.0% [95.0, 98.2], crop 95.5%
+[93.2, 97.0], half 96.4% [94.3, 97.7], screenshot 96.6% [94.5, 97.9], JPEG 75 18.2% [14.9, 21.9],
+and saved as JPEG at quality 95 with nothing else (`src95+none`) 71.8% [67.6, 75.7]. On real
+images, `src95+none` flags 0.7% [0.3, 1.3]. The grouping changes no threshold and no level.
+
 - **No level is reached.** 64.9% of unmodified Nano Banana images are found, against 95%.
 - **What holds:** square and near-square images at Google's own sizes, as generated. Treasure's
   unversioned Nano Banana folder (its sizes, 1024 x 1024 to 1536 x 672, are those of the first
