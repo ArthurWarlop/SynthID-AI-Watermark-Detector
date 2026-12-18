@@ -9,45 +9,45 @@
 [![Version 0.3](https://img.shields.io/badge/version-0.3-blue)](docs/RESULTS.md)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
-[![Offline](https://img.shields.io/badge/runs-offline%2C%20no%20API-555)](#quick-start)
-
-**[Quick start](#quick-start)** · **[Results](#results)** · **[How it works](#how-it-works)** · **[Limitations](#limitations-and-responsible-use)**
 
 </div>
 
-SynthID is the invisible watermark that Google DeepMind puts in images made by Gemini, Nano Banana
-and Imagen, and that OpenAI now uses too. You can't see it, and Google's own checker needs you to
-upload the image. This tool finds it **on your own machine**: no account, no API, no network, just
-NumPy and a laptop CPU.
+Google hides an invisible watermark, SynthID, in images made by Gemini, Nano Banana and Imagen,
+and OpenAI now does the same with gpt-image-2. You can't see it, and the only official way to
+check an image is to upload it to Google.
+
+This tool checks for it on your own computer. It needs no account, no GPU and no network
+connection, and a check takes 1 to 5 seconds on a laptop CPU.
 
 ```console
 $ synthid-detector check image.png
 image.png: pattern found: google-b (Google; PCE 624, z 5.7)
 ```
 
+On public images it had never seen, it found 97% of Nano Banana images as they came out of the
+generator, and still 96% after a crop, a resize or a screenshot. It wrongly flagged 0.8% of real
+photos.
+
 > [!NOTE]
-> **Independent project.** It is not made, endorsed or checked by Google. "SynthID" is Google's
-> name for its watermark and is used here only to say what this tool looks for. For an
+> This is an independent project. It is not made, endorsed or checked by Google. "SynthID" is
+> Google's name for its watermark, used here only to say what this tool looks for. For an
 > authoritative answer, use Google's [SynthID Detector](https://synthid.com).
 
-## Highlights
+## Watermarks it knows
 
-- 🎯 **97% of original Nano Banana images found**, on 468 images from public datasets the
-  detector never saw. "Original" means at the generator's own size, not resized or
-  re-saved by anyone else ([what each test means](#what-each-test-means)).
-- ✂️ **Still 96% after a crop, a resize or a screenshot** of those images.
-- 🛡️ **0.8% of real photos wrongly flagged**, on 1,200 real photos never seen, and at most 0.8%
-  under any edit. Images from 8 other generators: at most 0.9%.
-- 🤝 **Agrees with Google's own detector** on all 9 Google and control images checked by hand so
-  far.
-- 🏢 **Three watermarks, two companies:** Google's current and earlier SynthID patterns, and
-  OpenAI's.
-- 💻 **Small and offline:** 1 to 5 seconds a check on a laptop CPU, three dependencies (NumPy,
-  Pillow, SciPy) and 19 MB of pattern files. No GPU, no model download, no telemetry.
-- 📏 **Honest numbers:** every result comes with its sample size and a 95% interval, every
-  held-out test is fixed in writing before scoring, and the weak spots are published too.
+Each company, and each generation of its models, leaves a different pattern. The detector knows
+three:
 
-## Quick start
+| Pattern | Company | Models |
+|---|---|---|
+| `google-b` | Google | Nano Banana, Nano Banana 2 and Nano Banana Pro; Imagen 4 where watermarked |
+| `google-a` | Google | Gemini 2.0 Flash; Imagen 3 where watermarked |
+| `openai-a` | OpenAI | gpt-image-2 and gpt-image-2.5 |
+
+Nano Banana 3 isn't covered yet, because there is no public set of its images to learn from.
+Video, audio and text aren't covered either.
+
+## Install and use
 
 You need Python 3.11 or later.
 
@@ -69,184 +69,164 @@ print(result.detected, result.pattern, result.company)  # e.g. True google-b Goo
 |---|---|
 | `-v` | Shows every pattern's score |
 | `--json` | Prints machine-readable output |
-| `--no-search` | Skips the scale search: faster, but misses crops and screenshots |
+| `--no-search` | Skips the search over scales and sizes: faster, but misses crops and screenshots |
 | `synthid-detector patterns` | Lists the known patterns and their thresholds |
 
-The exit code is 2 when a pattern is found, so the command works in scripts. An image with a
-pattern stops early; an image without one goes through the whole search.
+The command exits with code 2 when it finds a pattern, so you can use it in scripts. Its only
+dependencies are NumPy, Pillow and SciPy, plus 19 MB of pattern files that ship with it.
 
 ## Results
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/held-out-dark.svg">
-  <img alt="Held-out test of version 0.2. 97% of 468 original Nano Banana images found; 96% after a crop, a resize or a screenshot; 0.8% of 1,200 real photos wrongly flagged. Bars: original Nano Banana 97.0%, Treasure's wide and large Nano Banana Pro 50.8%, Nano Banana re-saved as JPEG by others 11.0%, all pooled 64.9%, real photos 0.8%, other generators 0.2%." src="docs/assets/held-out-light.svg" width="860">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-dark.svg">
+  <img alt="Share of Nano Banana images found by version 0.2 after each edit. Original Nano Banana images (n = 468): 97% as generated, 96% cropped, 96% at half size, 97% as a screenshot, 72% after JPEG 95, 18% after JPEG 75. Wide and large Nano Banana Pro (n = 376): 51, 15, 49, 34, 48 and 27%. Nano Banana re-saved by others (n = 181): 11, 10, 10, 10, 9 and 8%." src="docs/assets/results-light.svg" width="860">
 </picture>
 
-These are **held-out** numbers for version 0.2. It was frozen, the test was written down first
-([docs/PROTOCOLS.md](docs/PROTOCOLS.md)), and then 3,403 images from public datasets it had never
-seen were scored once. No threshold was touched afterwards. Version 0.3 adds the sizes of Nano
-Banana 2 and Nano Banana Pro to the search; it has not had a held-out test of its own yet.
+I froze version 0.2 and wrote down the test before running it
+([docs/PROTOCOLS.md](docs/PROTOCOLS.md)). Then I scored 3,403 images from public datasets the
+detector had never seen, once. No threshold was changed afterwards. The chart shows the Nano
+Banana part of that test.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/edits-dark.svg">
-  <img alt="Original Nano Banana images after edits: 97% as generated, 96% cropped, 96% at half size, 97% as a screenshot, 72% after saving as JPEG 95, 18% after JPEG 75. Real photos wrongly flagged: 0.8, 0.4, 0.8, 0.4, 0.7 and 0.3%." src="docs/assets/edits-light.svg" width="860">
-</picture>
+The three rows are three kinds of Nano Banana image:
 
-### What each test means
+| Row | What the images are | Datasets |
+|---|---|---|
+| Original Nano Banana images | Files at the size Nano Banana made them (1024 x 1024 up to 1536 x 672), never resized or re-saved: 405 PNGs, and 63 images of 1024 x 1024 stored as PNG or JPEG | [Treasure](https://huggingface.co/datasets/ThreeLiu/Treasure), [So-Fake-OOD](https://huggingface.co/datasets/saberzl/So-Fake-OOD) |
+| Wide and large Nano Banana Pro | Nano Banana Pro images at 1408 x 768, 2816 x 1536 (2K) and 5632 x 3072 (4K), all PNG. Found as generated: 23%, 63% and 71% by size | [Treasure](https://huggingface.co/datasets/ThreeLiu/Treasure) |
+| Nano Banana re-saved by others | Images that someone resized to sizes Google doesn't make (such as 1920 x 1080) and saved as JPEG before the dataset collected them | [OpenFake](https://huggingface.co/datasets/ComplexDataLab/OpenFake) |
 
-The images, each from a public dataset:
-
-| Images | What they are | n | Found |
-|---|---|---:|---:|
-| **Original Nano Banana images** | Files at Nano Banana's own sizes (1024 x 1024 to 1536 x 672), not resized or re-saved by anyone else: Treasure's Nano Banana folder (405, PNG) and So-Fake's Nano Banana images (63, 1024 x 1024, PNG or JPEG) | 468 | **97.0%** |
-| Nano Banana Pro, wide and large | Treasure's Nano Banana Pro files, all wide (about 16:9) and mostly large: 1408 x 768, 2816 x 1536 (2K) and 5632 x 3072 (4K). Found at 23%, 63% and 71% by size | 376 | 50.8% |
-| Nano Banana re-saved as JPEG by others | Images someone resized to sizes Google doesn't make (1280 x 704, 1920 x 1080) and saved as JPEG before OpenFake collected them | 181 | 11.0% |
-| All of the above, pooled | The three rows together | 1,025 | 64.9% |
-| Real photos | Camera photos, phone photos and app screenshots from 7 datasets (AIGI-26, NTIRE, RRDataset, RAISE, RICO, Wikimedia Commons, HDR+) | 1,200 | 0.8% flagged |
-| Other generators | 80 images each from FLUX, Midjourney, Qwen-Image, Seedream, Hunyuan-Image, Recraft, Ideogram and Stable Diffusion, which don't use SynthID | 640 | 0.2% flagged |
-
-The edits, each applied to every image:
+Each image was also tested after five edits, each applied to the original file:
 
 | Edit | What it does |
 |---|---|
-| As generated | Nothing: the file as stored |
 | Cropped | Keeps a random 60 to 95% of each side |
-| Half size | Scales the image to 50% |
-| Screenshot | Rescales by 0.6 to 1.4 and adds a border of 8 to 40 px, saved as PNG, like a screenshot of the image on a screen |
+| Half size | Scales the image down to 50% |
+| Screenshot | Rescales by 0.6 to 1.4 and adds a border of 8 to 40 px, as when you screenshot an image on a screen |
 | JPEG 95 | Saves as JPEG at quality 95, the format Gemini uses for the images it serves |
 | JPEG 75 | Saves as JPEG at quality 75, a common setting when images are shared online |
 
-### Where it falls short
+### Images without a watermark
 
-- **One set of wide Nano Banana Pro images:** about half of Treasure's are found. Being wide is
-  not the cause: on another public set, 99 to 100% of 213 Nano Banana Pro PNGs at 1408 x 768
-  and other wide sizes are found as generated, cropped, halved or screenshotted (design
-  numbers). Why Treasure's copies differ is not known.
-- **JPEG:** 72% of original images are found after JPEG 95, and 18% after JPEG 75. Images that
-  were resized and saved as JPEG before they reach you are mostly missed (11%).
-- **Imagen:** 0 to 38% depending on the dataset, and some public Imagen sets carry no SynthID at
-  all.
+A detector is only useful if it stays quiet on everything else, so the same test included images
+that carry no SynthID:
 
-Pooled over all three Nano Banana sources, version 0.2 finds 64.9% [61.9, 67.7], short of the 95%
-I set as the first target before building it. Full tables, the design-set numbers, the earlier
-held-out test of version 0.1, the targets and the check against Google's detector are in
-**[docs/RESULTS.md](docs/RESULTS.md)**.
+- **1,200 real photos** from seven public datasets:
+  [AIGI-26](https://huggingface.co/datasets/Kingsun250/AIGI-26),
+  [NTIRE 2026](https://huggingface.co/datasets/deepfakesMSU/NTIRE-RobustAIGenDetection-val),
+  [RRDataset](https://zenodo.org/records/14963880),
+  [RAISE](https://loki.disi.unitn.it/RAISE/download.html),
+  [Rico](https://interactionmining.org/archive/rico) (app screenshots),
+  [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Photographs_by_camera) (phone
+  photos) and [HDR+](https://hdrplusdata.org/dataset.html). 0.8% were flagged as they are, and at
+  most 0.8% after any edit.
+- **640 images from eight generators that don't use SynthID**, 80 each: FLUX, Hunyuan-Image,
+  Midjourney, Qwen-Image and Seedream from Treasure, Ideogram from
+  [Community Forensics](https://huggingface.co/datasets/OwensLab/CommunityForensics-Eval), Recraft
+  from OpenFake, and Stable Diffusion from [Synthbuster](https://zenodo.org/records/10066460).
+  0.2% were flagged as they are, and at most 0.9% after any edit.
+
+### What version 0.3 changed
+
+Version 0.3 also searches the image sizes of Nano Banana 2 and Nano Banana Pro, which version 0.2
+didn't know. This matters when a JPEG of a wide image is cropped. On 150 wide Nano Banana Pro
+images from [kaupane/nano-banana-pro-gen](https://huggingface.co/datasets/kaupane/nano-banana-pro-gen),
+saved as JPEG 95 and then cropped, version 0.2 found 38% and version 0.3 finds 65%, with false
+positives still at most 1%. Those images were used to find the change, so this isn't a held-out
+result: version 0.3 hasn't had a held-out test yet.
+
+Every table, the earlier tests, and a hand check against Google's own detector (the two agree on
+all 9 Google and control images checked so far) are in [docs/RESULTS.md](docs/RESULTS.md).
 
 ## How it works
+
+SynthID adds the same faint pattern to the fine noise of every image a model makes. In a single
+image, that noise is mostly the picture itself: edges, texture and grain. Average the noise of
+many watermarked images, and the pictures cancel out while the pattern stays.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pattern-dark.svg">
+  <img alt="The same 32 by 32 pixel corner of the fine colour noise, averaged over 1, 10 and 100 Nano Banana images, next to the google-b pattern and to 100 real photos. The single image shows the outline of its picture; the 100-image average looks like the pattern (correlation 0.67); the real photos don't (correlation 0.00)." src="docs/assets/pattern-light.svg" width="860">
+</picture>
+
+One image already lines up with the pattern a little (r = 0.23). At 100 images the average looks
+like the pattern, and 100 real photos show nothing of it. The `google-b` pattern shipped with the
+detector is the average of 3,312 Nano Banana images from
+[T2I-CoReBench](https://huggingface.co/datasets/lioooox/T2I-CoReBench-Images).
+
+To check a new image, the detector slides its noise over each known pattern and looks for one
+position where they match. A watermarked image gives a single sharp peak; any other image gives
+flat noise.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/peak-dark.svg">
   <img alt="Correlation with the google-b pattern at every shift: a Nano Banana 2 image shows one sharp peak at zero shift (PCE 10,277); a real photo shows no peak (PCE 20). The threshold is 46.5." src="docs/assets/peak-light.svg" width="860">
 </picture>
 
-SynthID adds the same faint, fixed pattern to the fine noise of every image a model makes. Average
-the noise of a few hundred public watermarked images and the pictures cancel out, leaving that
-pattern. To check a new image, the detector lines up its noise with each known pattern. A
-watermarked image gives one sharp peak; any other image gives flat noise.
+Step by step:
 
-```mermaid
-flowchart LR
-    A[Image] --> B[Stretch to 1024 x 1024]
-    B --> C[Keep only the fine noise]
-    C --> D[Correlate with each pattern,<br/>over scales and Google's sizes]
-    D --> E{Peak above the<br/>calibrated threshold?}
-    E -- yes --> F[Pattern found:<br/>company and model family]
-    E -- no --> G[No known pattern]
-```
+1. **Same frame.** The image is stretched to 1024 x 1024. SynthID's pattern stretches with the
+   image, so a 2048 px original, its 1024 px copy and a wide image all line up with it.
+2. **Fine noise only.** The detector subtracts a blurred copy of the image. That removes most of
+   the picture and keeps the fine noise, where the watermark lives, mostly in the colour
+   channels.
+3. **Compare.** It correlates that noise with each pattern at every position, and scores the
+   peak by how much it stands out from the rest (the peak-to-correlation energy, PCE). It repeats
+   this over a range of scales, which covers resizes and screenshot borders.
+4. **Google's own sizes.** Google generates images at a fixed list of sizes. The detector also
+   places the image, unscaled, on each of them, so a crop keeps the pattern where it was. A
+   screenshot whose shape matches one of these sizes is scaled back to it first.
+5. **JPEG.** Compression wipes out most of the pattern, so the Google patterns have a second
+   test, learned on compressed images, that ignores the 8 x 8 block grid every JPEG has.
+6. **Decision.** A pattern is reported when either score passes its threshold. The thresholds
+   are set so that at most 1% of real photos, and 1% of images from generators without SynthID,
+   are flagged after any of the edits above.
 
-<details>
-<summary><b>The six steps in detail</b></summary>
+Each pattern's sources, image lists and licences are in [docs/PATTERNS.md](docs/PATTERNS.md).
 
-1. **Same frame for every image.** The image is stretched to 1024 x 1024. SynthID's pattern scales
-   with the image, so a 2048 px original and its 1024 px copy line up, and so does a non-square
-   image once stretched.
-2. **Fine noise only.** The detector subtracts a blurred copy of the image, which removes most of
-   the picture and keeps the fine noise where the watermark lives, mostly in the colour channels.
-3. **Compare with each known pattern.** The detector correlates the image's noise with each pattern
-   at every position (phase-only correlation, scored by the peak-to-correlation energy, PCE) and
-   over a range of scales, which covers crops, resizes and screenshot borders.
-4. **Google's own sizes.** For the newer Google pattern, the detector also places the image,
-   unscaled, on each size Google generates at, so a crop keeps the pattern where it was. When the
-   image's shape matches one of those sizes after any flat border is trimmed, as in a screenshot,
-   it is resized back to that size and scored there too.
-5. **JPEG.** Compression wipes out most of the pattern, so the Google patterns also have a second
-   statistic, a matched filter learned on compressed images. It ignores the frequencies of JPEG's
-   8 x 8 block grid, which any JPEG has. For the newer Google pattern it is added to the PCE map,
-   so it also works after a crop or a rescale.
-6. **Decision.** A pattern is found when its PCE or its JPEG statistic passes a threshold. The
-   thresholds are chosen so that at most 1% of real photos, and 1% of images from generators
-   without SynthID, are flagged under each test condition.
+## Further improvements
 
-</details>
+The detector is reliable on images in the form the generator made them, and on light edits of
+those. It is weaker in these cases:
 
-### Watermarks it knows
+- **JPEG.** After JPEG 95, 72% of original images are still found; after JPEG 75, only 18%.
+  Images that were resized and saved as JPEG before they reached you are mostly missed (11%).
+  Gemini 2.0 Flash and Imagen 3 images are rarely found after any JPEG compression.
+- **One set of wide Nano Banana Pro images.** Only about half of Treasure's wide and large Pro
+  images are found, even unedited. Being wide is not the cause: on another public set, 99 to 100%
+  of wide Pro PNGs are found as generated, cropped, halved or screenshotted. Why Treasure's copies
+  differ is not known.
+- **Imagen.** 0 to 38% are found depending on the dataset, and some public Imagen sets carry no
+  SynthID at all.
+- **App and web screenshots.** These are flagged more often than photos: up to 10 in 100 on the
+  images used to build the detector, against 1 in 100 for photos. Flat interfaces with repeated
+  elements look a little like the patterns.
+- **Strong edits.** A screenshot of a screenshot, heavy compression combined with a crop, or a
+  deliberate attack can remove the pattern.
 
-Each company's images, and each generation of models, carry a different fixed pattern, so the
-detector keeps one pattern per watermark:
+So read a result with care. Not finding a pattern doesn't mean an image is real: many generators
+don't use SynthID, it can be switched off in some products, and newer models may use a pattern
+the detector doesn't know yet. Finding one is strong evidence, not proof: about 1 real photo in
+100 passes a threshold under some edits.
 
-| Pattern | Company | Models |
-|---|---|---|
-| `google-b` | Google | Nano Banana, Nano Banana 2, Nano Banana Pro; Imagen 4 where watermarked |
-| `google-a` | Google | Gemini 2.0 Flash; Imagen 3 where watermarked |
-| `openai-a` | OpenAI | gpt-image-2, gpt-image-2.5 |
+What I'm working on next, in order:
 
-Not covered yet: Nano Banana 3 (no public image set so far), and video, audio and text. A new
-pattern needs about 200 public images ([docs/PATTERNS.md](docs/PATTERNS.md)).
+1. **JPEG 75 on non-square images.** The JPEG test was learned on square images only, which
+   explains most of the loss after JPEG 75.
+2. **A new held-out test**, on public images not used so far and with 2K and 4K images, to measure
+   version 0.3 the same way as version 0.2.
+3. **Nano Banana 3**, once a public set of its images exists.
 
-## Limitations and responsible use
-
-- **Not finding a pattern does not mean an image is real.** Many generators carry no SynthID,
-  SynthID can be switched off in some products, and new models may use a pattern not added yet.
-- **Finding a pattern is strong evidence, not proof.** About 1 real photo in 100 can pass a
-  threshold under some edits. Use it as one signal among others.
-- **Screenshots of apps and web pages are its weak spot.** Up to 10 in 100 are flagged on the
-  design set, against 1 in 100 for photos.
-- **JPEG is its main weakness.** On held-out images, about 1 in 5 Nano Banana images is found after
-  JPEG 75, and images that were resized and saved as JPEG before they reached you are mostly
-  missed. Gemini 2.0 Flash and Imagen 3 images are rarely found after any JPEG compression.
-- **Not every copy of a wide image is found.** Wide Nano Banana Pro PNGs as generated are found,
-  but only about half of one public set's wide and large Pro images were, even unmodified, and
-  2K and 4K images have only been tested on that set.
-- **Strong edits defeat it.** A screenshot of a screenshot, heavy compression combined with a
-  crop, or deliberate attacks can remove the pattern.
-- **Detection only.** This repository contains no code that removes, weakens or adds a watermark,
-  and will not accept any.
-- **Built only from public datasets.** No image was generated through Gemini, the Gemini app or
-  any other company's API to build it. Google's SynthID Detector was only used by hand, to check
-  a small sample.
-
-## What's next
-
-The detector works, and it can still get better. Done and still to do, in order:
-
-1. **Wide images (version 0.3, done):** the pattern sits in wide Nano Banana Pro images exactly
-   where the detector already looks. What was missing were Nano Banana 2 and Pro's own sizes in
-   the search, so a JPEG image cropped from a wide one lost the pattern. Version 0.3 adds them:
-   on 1408 x 768 Pro images first saved as JPEG 95 and then cropped, 38% were found before and
-   65% now, with false positives still at most 1% (design numbers).
-2. **JPEG:** make the JPEG statistic work on non-square images, and hold up after JPEG 75.
-3. **A new held-out test** on public images not used so far, with 2K and 4K images, so version
-   0.3's numbers are as honest as version 0.2's.
-4. **Nano Banana 3**, once a public image set exists.
+Two things won't change. The detector is built only from public datasets: no image was generated
+through Gemini or any other company's API to build it, and Google's SynthID Detector was only used
+by hand, to check a small sample. And this repository only detects watermarks. It contains no code
+that removes, weakens or adds one, and won't accept any.
 
 ## Contributing
 
 New patterns are welcome when they are learned from public images, with their source and licence
-recorded in [docs/PATTERNS.md](docs/PATTERNS.md). Run `uv sync` and `uv run pytest` before a pull
-request. The figures in this README are drawn by `scripts/readme_figures.py` from the numbers in
-[docs/RESULTS.md](docs/RESULTS.md).
-
-## Citation
-
-```bibtex
-@software{warlop2026synthid,
-  author  = {Warlop, Arthur},
-  title   = {SynthID AI Watermark Detector},
-  year    = {2026},
-  version = {0.3.0},
-  url     = {https://github.com/ArthurWarlop/SynthID-AI-Watermark-Detector}
-}
-```
+recorded in [docs/PATTERNS.md](docs/PATTERNS.md). Run `uv sync` and `uv run pytest` before opening
+a pull request. The figures in this README are drawn by `scripts/readme_figures.py` from the
+numbers in [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Licence
 
