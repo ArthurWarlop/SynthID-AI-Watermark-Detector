@@ -6,7 +6,7 @@
       "google-b": 46.5,
       "openai-a": 74.5
     },
-    "z": 3.95,
+    "z": 4.05,
     "calibrated_on": "design set, docs/RESULTS.md (at most 1% of real photos and 1% of other generators' images per condition)"
   },
   "jpeg_noise": {
@@ -37,7 +37,17 @@
         "list": "docs/pattern-sources/google-b.txt"
       },
       "combine_jpeg": true,
-      "native_grid": true
+      "native_grid": true,
+      "wide": {
+        "file": "google-b-wide.npz",
+        "sha256": "98bd7d7855724f9cc303b9a9f0640b06e35aa0272b5393f9f785b617fdff3818",
+        "added": "2027-01-01",
+        "built_from": {
+          "images": 537,
+          "dataset": "kaupane/nano-banana-pro-gen, 1408 x 768 px PNG",
+          "list": "docs/pattern-sources/google-b-wide.txt"
+        }
+      }
     },
     {
       "id": "google-a",

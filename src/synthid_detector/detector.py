@@ -89,7 +89,8 @@ class PatternScore:
     """Native canvas (width x height, "rescaled" when the image was resized back to it) where the
     best PCE was found, if it came from that search."""
     z: float | None
-    """Zero-shift whitened z of the JPEG statistic, for patterns that have one."""
+    """Zero-shift whitened z of the JPEG statistic, for patterns that have one (on the image's own
+    pixel grid when it has a native size that is not square)."""
     detected: bool
 
 
@@ -156,6 +157,18 @@ def _place(planes: F32, h: int, w: int) -> F32:
     return out
 
 
+def _off_square(square: F32, wide: F32, h: int, w: int, *, fixed: bool) -> F32:
+    """A pattern's template for an h x w frame that is not square, from the two learned ones, both
+    stretched to the frame. With ``fixed``, both are also placed unstretched: each holds a part
+    that stretches with the image and a part that stays at fixed pixels, and what does not belong
+    to this frame acts as noise. The JPEG filters gain from the fixed part; the phase-only
+    template, which gives every frequency the same weight, loses more to the noise."""
+    t = _resize_planes(square, h, w) + _resize_planes(wide, h, w)
+    if fixed:
+        t = t + _place(square, h, w) + _place(wide, h, w)
+    return t.astype(np.float32)
+
+
 class Detector:
     """Offline detector of fixed SynthID-style patterns.
 
@@ -177,6 +190,7 @@ class Detector:
         self.candidates = scale_candidates(step) if search else [(1.0, 1.0)]
         self.step = step
         self._filters: dict[tuple[str, int, int], tuple[C64, C64 | None]] = {}
+        self._jpeg_filters: dict[tuple[str, int, int], tuple[C64, C64]] = {}
 
     def _filters_for(self, p: Pattern, h: int, w: int) -> tuple[C64, C64 | None]:
         """The pattern's phase-only template and matched filter for an h x w half-size frame."""
@@ -185,16 +199,42 @@ class Detector:
             if (h, w) == (HALF, HALF) or p.template is None:
                 self._filters[key] = (p.conj_template, p.jpeg_chroma)
             else:
-                t = np.conj(spectrum(_resize_planes(p.template, h, w))).astype(np.complex64)
+                if h != w and p.square is not None and p.wide is not None:
+                    planes = _off_square(p.square.template, p.wide.template, h, w, fixed=False)
+                else:
+                    planes = _resize_planes(p.template, h, w)
+                t = np.conj(spectrum(planes)).astype(np.complex64)
                 mf: C64 | None = None
                 if p.jpeg_chroma_template is not None and p.chroma_noise is not None:
-                    jt = _resize_planes(p.jpeg_chroma_template, h, w)
+                    if h != w and p.square is not None and p.wide is not None:
+                        jt = _off_square(p.square.jpeg_chroma, p.wide.jpeg_chroma, h, w, fixed=True)
+                    else:
+                        jt = _resize_planes(p.jpeg_chroma_template, h, w)
                     noise = _resize_noise(p.chroma_noise, h, w)
                     mf = notch_block_lines(
                         (np.conj(spectrum(jt)) / noise).astype(np.complex64), (h, w)
                     )
                 self._filters[key] = (t, mf)
         return self._filters[key]
+
+    def _own_grid_z(self, p: Pattern, rgb: U8) -> float | None:
+        """The JPEG statistic on the image's own pixel grid, for an unstretched image of a native
+        size that is not square; None when it does not apply. Stretching such an image to a square
+        would move its 8 x 8 JPEG blocks and lose the part of the pattern at fixed pixels."""
+        h, w = rgb.shape[:2]
+        if p.square is None or p.wide is None or h == w or (w, h) not in NATIVE_SIZES:
+            return None
+        assert p.rgb_noise is not None
+        key = (p.id, h, w)
+        if key not in self._jpeg_filters:
+            t = _off_square(p.square.jpeg_rgb, p.wide.jpeg_rgb, h, w, fixed=True)
+            mf = (np.conj(spectrum(t)) / _resize_noise(p.rgb_noise, h, w)).astype(np.complex64)
+            chroma = self._filters_for(p, h // 2, w // 2)[1]
+            assert chroma is not None
+            self._jpeg_filters[key] = (notch_block_lines(mf, (h, w)), chroma)
+        r, c = jpeg_domains(rgb)
+        fr, fc = self._jpeg_filters[key]
+        return (whitened_z(r, fr) + whitened_z(c, fc)) / float(np.sqrt(2))
 
     def _on_canvas(
         self,
@@ -264,7 +304,10 @@ class Detector:
             r, c2 = jpeg_domains(frame)
             for p in jpeg_ps:
                 assert p.jpeg_rgb is not None and p.jpeg_chroma is not None
-                zs[p.id] = (whitened_z(r, p.jpeg_rgb) + whitened_z(c2, p.jpeg_chroma)) / np.sqrt(2)
+                z = self._own_grid_z(p, rgb)
+                if z is None:
+                    z = (whitened_z(r, p.jpeg_rgb) + whitened_z(c2, p.jpeg_chroma)) / np.sqrt(2)
+                zs[p.id] = z
         best: dict[str, tuple[float, Scale, str | None]] = {
             p.id: (0.0, (1.0, 1.0), None) for p in self.patterns.patterns
         }

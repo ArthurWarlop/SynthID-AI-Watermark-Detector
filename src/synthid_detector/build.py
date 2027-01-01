@@ -19,19 +19,8 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from synthid_detector.correlate import spectrum
+from synthid_detector.correlate import remove_periodic, spectrum
 from synthid_detector.image import DOMAINS, F32, ImageInput, jpeg_domains, load_rgb, normalise
-
-PERIOD = 8
-
-
-def remove_periodic(t: F32, period: int = PERIOD) -> F32:
-    """Remove the part of ``t`` (C, N, N) that repeats every ``period`` pixels, and the mean."""
-    c, n, _ = t.shape
-    tile = t.reshape(c, n // period, period, n // period, period).mean(axis=(1, 3))
-    out = t - np.tile(tile, (1, n // period, n // period))
-    out -= out.mean(axis=(1, 2), keepdims=True)
-    return out.astype(np.float32)
 
 
 def _jpeg(frame: np.ndarray, key: str) -> np.ndarray:
@@ -68,6 +57,26 @@ def jpeg_templates(images: Iterable[tuple[str, ImageInput]]) -> tuple[F32, F32, 
     if r_acc is None or c_acc is None:
         raise ValueError("no images")
     return (r_acc / n).astype(np.float32), (c_acc / n).astype(np.float32), n
+
+
+def wide_templates(
+    images: Iterable[tuple[str, ImageInput]], domain: str
+) -> tuple[F32, F32, F32, int]:
+    """The pattern's three templates (as built, JPEG RGB, JPEG chroma) as they sit on the pixel grid
+    of keyed wide images, which must all have one size and are not stretched; and the count."""
+    acc: list[F32] = []
+    n = 0
+    for key, src in images:
+        rgb = load_rgb(src)
+        planes = [DOMAINS[domain](rgb), *jpeg_domains(_jpeg(rgb, key))]
+        if acc and acc[1].shape != planes[1].shape:
+            raise ValueError(f"{key}: not the size of the images before it")
+        acc = [a + p for a, p in zip(acc, planes, strict=True)] if acc else planes
+        n += 1
+    if not acc:
+        raise ValueError("no images")
+    t, r, c = (remove_periodic((a / n).astype(np.float32)) for a in acc)
+    return t, r, c, n
 
 
 def jpeg_noise(images: Iterable[tuple[str, ImageInput]]) -> tuple[F32, F32, int]:

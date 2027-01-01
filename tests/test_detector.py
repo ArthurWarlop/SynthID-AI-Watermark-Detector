@@ -13,7 +13,13 @@ import pytest
 from PIL import Image
 
 from synthid_detector import Detector, load_patterns
-from synthid_detector.build import pattern_template, remove_periodic, save_pattern
+from synthid_detector.build import (
+    jpeg_noise,
+    jpeg_templates,
+    pattern_template,
+    save_pattern,
+    wide_templates,
+)
 from synthid_detector.cli import main
 from synthid_detector.conditions import ALL_CONDITIONS, CONDITIONS, SOURCE_JPEG, apply
 from synthid_detector.correlate import (
@@ -22,6 +28,7 @@ from synthid_detector.correlate import (
     notch_block_lines,
     pce,
     phase_pce,
+    remove_periodic,
     spectrum,
     whitened_spectrum,
 )
@@ -233,6 +240,63 @@ def test_native_grid_finds_crops_of_wide_images(synthetic_set: Path, tmp_path: P
     crop = img[83:701, 131:1190]
     hit = next(s for s in det.scores(crop) if s.pattern == "test")  # type: ignore[union-attr]
     assert hit.detected and hit.native == f"{w}x{h}"
+
+
+def test_wide_jpeg_is_read_on_its_own_grid(tmp_path: Path) -> None:
+    """A pattern with a part that stretches with the image and a part at fixed pixels, in a wide
+    JPEG: found on the image's own grid, missed by the statistic of the stretched image."""
+    w, h = 1376, 768
+    r = np.random.default_rng(7)
+    smooth = r.standard_normal((2, 256, 256, 3)).astype(np.float32)
+
+    def field(a: np.ndarray, width: int, height: int) -> np.ndarray:
+        planes = [
+            Image.fromarray(a[..., c]).resize((width, height), Image.Resampling.BILINEAR)
+            for c in range(3)
+        ]
+        return np.stack([np.asarray(p) for p in planes], -1)
+
+    fixed = np.tile(field(smooth[1], SIZE, SIZE), (1, 2, 1))
+
+    def image(seed: int, width: int, height: int, strength: float) -> np.ndarray:
+        mark = field(smooth[0], width, height) + fixed[:height, :width]
+        img = content(seed, max(width, height))[:height, :width] + strength * mark
+        return np.clip(img, 0, 255).astype(np.uint8)
+
+    square = [(str(s), image(s, SIZE, SIZE, 3.0)) for s in range(200, 208)]
+    wide = [(str(s), image(s, 1408, 768, 3.0)) for s in range(210, 218)]
+    template, _ = pattern_template((x for _, x in square), "chroma_half")
+    jr, jc, _ = jpeg_templates(square)
+    save_pattern(tmp_path / "test.npz", template, (jr, jc))
+    t, wr, wc, n = wide_templates(wide, "chroma_half")
+    assert n == 8 and wr.shape == (3, 768, 1408) and t.shape == (2, 384, 704)
+    save_pattern(tmp_path / "wide.npz", t, (wr, wc))
+    lr, lc, _ = jpeg_noise((str(s), plain(s)) for s in range(220, 226))
+    np.savez(tmp_path / "noise.npz", log_rgb=lr, log_chroma=lc)
+
+    def entry(name: str) -> dict[str, str]:
+        return {"file": name, "sha256": sha256_file(tmp_path / name)}
+
+    pattern = {"id": "test", "company": "T", "models": ["m"], "domain": "chroma_half"}
+    pattern |= entry("test.npz") | {"native_grid": True, "combine_jpeg": True}
+    scores: dict[str, float] = {}
+    x = apply(image(300, w, h, 0.6), "jpeg75", "k")
+    clean = apply(image(301, w, h, 0.0), "jpeg75", "k")
+    for name, extra in (("square", {}), ("both", {"wide": entry("wide.npz")})):
+        manifest = {
+            "format": 1,
+            "thresholds": {"pce": 60.0, "z": 6.0},
+            "jpeg_noise": entry("noise.npz"),
+            "patterns": [pattern | extra],
+        }
+        (tmp_path / "patterns.json").write_text(json.dumps(manifest))
+        det = Detector(load_patterns(tmp_path), search=False)
+        for label, img in (("marked", x), ("clean", clean)):
+            out = det.scores(img)
+            assert not isinstance(out, str) and out[0].z is not None
+            scores[f"{name} {label}"] = out[0].z
+    assert scores["both marked"] > 1.3 * scores["square marked"], scores
+    assert scores["both marked"] > 6.0 > abs(scores["both clean"]), scores
 
 
 def test_block_grid_notch_and_standardisation() -> None:

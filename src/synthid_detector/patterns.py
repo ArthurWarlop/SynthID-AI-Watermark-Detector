@@ -17,10 +17,19 @@ from typing import Any
 
 import numpy as np
 
-from synthid_detector.correlate import C64, notch_block_lines, spectrum
+from synthid_detector.correlate import C64, notch_block_lines, remove_periodic, spectrum
 from synthid_detector.image import DOMAINS, F32, HALF
 
 MANIFEST = "patterns.json"
+
+
+@dataclass(frozen=True)
+class Templates:
+    """A pattern's templates in image space, each without its 8-pixel periodic part."""
+
+    template: F32 = field(repr=False)
+    jpeg_rgb: F32 = field(repr=False)
+    jpeg_chroma: F32 = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -39,6 +48,13 @@ class Pattern:
     jpeg_chroma_template: F32 | None = field(default=None, repr=False)
     chroma_noise: F32 | None = field(default=None, repr=False)
     """Power spectrum of JPEG-compressed negatives in the chroma domain (HALF x HALF//2+1)."""
+    rgb_noise: F32 | None = field(default=None, repr=False)
+    """The same in the full-resolution RGB domain (SIZE x SIZE//2+1)."""
+    square: Templates | None = field(default=None, repr=False)
+    wide: Templates | None = field(default=None, repr=False)
+    """The templates learned on square images and on wide ones, for patterns that have both. Part
+    of such a pattern stretches with the image and part stays at fixed pixels from the top-left
+    corner, so a frame that is not square takes its templates from both (see detector.py)."""
     combine_jpeg: bool = False
     """Add the JPEG matched filter's map to the phase-only map before taking the PCE."""
     native_grid: bool = False
@@ -113,6 +129,7 @@ def _load(folder: Path) -> PatternSet:
         with np.load(_verified(folder, entry["file"], entry["sha256"])) as z:
             template = _f32(z["template"])
             jr = jc = jct = None
+            square = wide = None
             if "jpeg_rgb" in z.files and noise:
                 jr = notch_block_lines(
                     (np.conj(spectrum(_f32(z["jpeg_rgb"]))) / noise["log_rgb"]).astype(
@@ -125,6 +142,17 @@ def _load(folder: Path) -> PatternSet:
                     (np.conj(spectrum(jct)) / noise["log_chroma"]).astype(np.complex64),
                     (HALF, HALF),
                 )
+                if "wide" in entry:
+                    square = Templates(
+                        remove_periodic(template),
+                        remove_periodic(_f32(z["jpeg_rgb"])),
+                        remove_periodic(jct),
+                    )
+                    part = entry["wide"]
+                    with np.load(_verified(folder, part["file"], part["sha256"])) as zw:
+                        wide = Templates(
+                            *(_f32(zw[k]) for k in ("template", "jpeg_rgb", "jpeg_chroma"))
+                        )
         patterns.append(
             Pattern(
                 id=entry["id"],
@@ -137,6 +165,9 @@ def _load(folder: Path) -> PatternSet:
                 template=template,
                 jpeg_chroma_template=jct,
                 chroma_noise=noise.get("log_chroma") if jct is not None else None,
+                rgb_noise=noise.get("log_rgb") if square is not None else None,
+                square=square,
+                wide=wide,
                 combine_jpeg=bool(entry.get("combine_jpeg", False)) and jc is not None,
                 native_grid=bool(entry.get("native_grid", False)),
                 info={

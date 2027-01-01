@@ -19,6 +19,14 @@ The two Google patterns also carry a **JPEG template** (the same average after a
 at quality 60 to 95) for the zero-shift JPEG statistic, and share a JPEG noise model learned from
 400 images of FLUX.2 and Qwen-Image-2.1 (synthid-research-2026), which carry no SynthID.
 
+`google-b` has a second file, `google-b-wide.npz`: the same three averages over 537 Nano Banana Pro
+images of 1408 x 768, taken at that size without stretching. Comparing the two shows that the
+pattern has two parts. One stretches with the image, as version 0.3 assumed. The other sits at
+fixed pixels counted from the top-left corner, whatever the image's size: between the two JPEG
+averages in RGB, the unstretched match is the stronger one (PCE 2,772 against 715), and it is
+equally strong in every region of the image. On an image that is not square, the detector uses
+both files (see [RESULTS.md](RESULTS.md#version-04-2027-01-01-jpeg-on-wide-images)).
+
 ## How the patterns were told apart
 
 - Templates of different patterns are unrelated: `google-a` and `google-b` correlate at 0.004.
@@ -37,6 +45,7 @@ at quality 60 to 95) for the zero-shift JPEG statistic, and share a JPEG noise m
 | Dataset | Revision | Licence | Used for |
 |---|---|---|---|
 | [lioooox/T2I-CoReBench-Images](https://huggingface.co/datasets/lioooox/T2I-CoReBench-Images) | `2350e0f` | Apache-2.0 (dataset card); the images are outputs of proprietary APIs, whose terms may also apply | `google-b`, `google-a` |
+| [kaupane/nano-banana-pro-gen](https://huggingface.co/datasets/kaupane/nano-banana-pro-gen) | `5c61390` | None stated on the card; no image of it is redistributed | `google-b-wide` |
 | [bigdatamark/synthid-research](https://huggingface.co/datasets/bigdatamark/synthid-research) | `af707a1` | CC-BY-4.0 (dataset card; its terms page claims no copyright in the images) | `openai-a`, JPEG noise model |
 
 The pattern files hold averages over thousands of images and no image content. The image lists
