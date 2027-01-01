@@ -24,7 +24,9 @@ images of 1408 x 768, taken at that size without stretching. Comparing the two s
 pattern has two parts. One stretches with the image, as version 0.3 assumed. The other sits at
 fixed pixels counted from the top-left corner, whatever the image's size: between the two JPEG
 averages in RGB, the unstretched match is the stronger one (PCE 2,772 against 715), and it is
-equally strong in every region of the image. On an image that is not square, the detector uses
+equally strong in every region of the image. Not every Nano Banana image has the second part: the
+set of the version 0.4 held-out test shows none of it, so it may come from the models rather than
+from the watermark. On an image that is not square, the detector uses
 both files (see [RESULTS.md](RESULTS.md#version-04-2027-01-01-jpeg-on-wide-images)).
 
 ## How the patterns were told apart

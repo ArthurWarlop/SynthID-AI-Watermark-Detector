@@ -6,7 +6,7 @@
 </picture>
 
 [![CI](https://github.com/ArthurWarlop/SynthID-AI-Watermark-Detector/actions/workflows/ci.yml/badge.svg)](https://github.com/ArthurWarlop/SynthID-AI-Watermark-Detector/actions/workflows/ci.yml)
-[![Version 0.3](https://img.shields.io/badge/version-0.3-blue)](docs/RESULTS.md)
+[![Version 0.4](https://img.shields.io/badge/version-0.4-blue)](docs/RESULTS.md)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
@@ -26,7 +26,7 @@ image.png: pattern found: google-b (Google; PCE 624, z 5.7)
 
 On public images it had never seen, it found 97% of Nano Banana images as they came out of the
 generator, and still 96% after a crop, a resize or a screenshot. It wrongly flagged 0.8% of real
-photos.
+photos. JPEG is its weak spot: on a second unseen set, made mostly of JPEG files, it found 69%.
 
 > [!NOTE]
 > This is an independent project. It is not made, endorsed or checked by Google. "SynthID" is
@@ -44,8 +44,8 @@ three:
 | `google-a` | Google | Gemini 2.0 Flash; Imagen 3 where watermarked |
 | `openai-a` | OpenAI | gpt-image-2 and gpt-image-2.5 |
 
-Nano Banana 3 isn't covered yet, because there is no public set of its images to learn from.
-Video, audio and text aren't covered either.
+Nano Banana 3 isn't covered yet, because I haven't found a public set with enough of its original
+images to learn from. Video, audio and text aren't covered either.
 
 ## Install and use
 
@@ -73,7 +73,7 @@ print(result.detected, result.pattern, result.company)  # e.g. True google-b Goo
 | `synthid-detector patterns` | Lists the known patterns and their thresholds |
 
 The command exits with code 2 when it finds a pattern, so you can use it in scripts. Its only
-dependencies are NumPy, Pillow and SciPy, plus 19 MB of pattern files that ship with it.
+dependencies are NumPy, Pillow and SciPy, plus 27 MB of pattern files that ship with it.
 
 ## Results
 
@@ -125,14 +125,29 @@ that carry no SynthID:
   from OpenFake, and Stable Diffusion from [Synthbuster](https://zenodo.org/records/10066460).
   0.2% were flagged as they are, and at most 0.9% after any edit.
 
-### What version 0.3 changed
+### Second test: version 0.4, mostly JPEG files
 
-Version 0.3 also searches the image sizes of Nano Banana 2 and Nano Banana Pro, which version 0.2
-didn't know. This matters when a JPEG of a wide image is cropped. On 150 wide Nano Banana Pro
-images from [kaupane/nano-banana-pro-gen](https://huggingface.co/datasets/kaupane/nano-banana-pro-gen),
-saved as JPEG 95 and then cropped, version 0.2 found 38% and version 0.3 finds 65%, with false
-positives still at most 1%. Those images were used to find the change, so this isn't a held-out
-result: version 0.3 hasn't had a held-out test yet.
+Version 0.4 changes how wide JPEG images are read. I tested it the same way, frozen and once, on
+528 Nano Banana images from
+[SaunakSS/nano-banana-synthetic-images-1500](https://huggingface.co/datasets/SaunakSS/nano-banana-synthetic-images-1500).
+Three in four are JPEG files, and the dataset doesn't say which Nano Banana made them.
+
+| Images | n | As stored | Cropped | Half size | Screenshot | JPEG 95 | JPEG 75 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Wide PNG (1408 x 768, 1376 x 768) | 132 | 95% | 88% | 92% | 94% | 48% | 21% |
+| Wide JPEG (1376 x 768) | 150 | 86% | 83% | 85% | 85% | 24% | 5% |
+| Square JPEG (1024 x 1024) | 150 | 66% | 15% | 72% | 37% | 69% | 54% |
+| Other sizes (most 1024 x 559 JPEG) | 96 | 9% | 2% | 10% | 5% | 6% | 5% |
+| All of them | 528 | 69% | 50% | 70% | 59% | 40% | 23% |
+
+Of 300 real photos, at most 1% were flagged after any edit. Of 112 images from other generators, at
+most 2% were (2 images).
+
+The change helped less than I expected. On wide Nano Banana Pro images from
+[kaupane/nano-banana-pro-gen](https://huggingface.co/datasets/kaupane/nano-banana-pro-gen), the
+set I used to find it, it lifts JPEG 75 from 18% to 91%. On the wide PNGs of this new set, it goes
+from 7% to 21%. The new images carry the pattern at about a quarter of the strength, and they
+lack the part of it that version 0.4 relies on.
 
 Every table, the earlier tests, and a hand check against Google's own detector (the two agree on
 all 9 Google and control images checked so far) are in [docs/RESULTS.md](docs/RESULTS.md).
@@ -164,7 +179,7 @@ flat noise.
 
 Step by step:
 
-1. **Same frame.** The image is stretched to 1024 x 1024. SynthID's pattern stretches with the
+1. **Same frame.** The image is stretched to 1024 x 1024. Most of the pattern stretches with the
    image, so a 2048 px original, its 1024 px copy and a wide image all line up with it.
 2. **Fine noise only.** The detector subtracts a blurred copy of the image. That removes most of
    the picture and keeps the fine noise, where the watermark lives, mostly in the colour
@@ -176,7 +191,9 @@ Step by step:
    places the image, unscaled, on each of them, so a crop keeps the pattern where it was. A
    screenshot whose shape matches one of these sizes is scaled back to it first.
 5. **JPEG.** Compression wipes out most of the pattern, so the Google patterns have a second
-   test, learned on compressed images, that ignores the 8 x 8 block grid every JPEG has.
+   test, learned on compressed images, that ignores the 8 x 8 block grid every JPEG has. Images
+   that aren't square are tested on their own pixels, because stretching them would move that
+   grid, and because some models leave a second part of the pattern that doesn't stretch.
 6. **Decision.** A pattern is reported when either score passes its threshold. The thresholds
    are set so that at most 1% of real photos, and 1% of images from generators without SynthID,
    are flagged after any of the edits above.
@@ -185,12 +202,13 @@ Each pattern's sources, image lists and licences are in [docs/PATTERNS.md](docs/
 
 ## Further improvements
 
-The detector is reliable on images in the form the generator made them, and on light edits of
+The detector is reliable on most PNG files as the generator made them, and on light edits of
 those. It is weaker in these cases:
 
-- **JPEG.** After JPEG 95, 72% of original images are still found; after JPEG 75, only 18%.
-  Images that were resized and saved as JPEG before they reached you are mostly missed (11%).
-  Gemini 2.0 Flash and Imagen 3 images are rarely found after any JPEG compression.
+- **JPEG.** After JPEG 95, 72% of original images were still found in the first test and 40% of
+  the images in the second. After JPEG 75, it was 18% and 23%. Images that were resized and saved
+  as JPEG before they reached you are mostly missed (11%). Gemini 2.0 Flash and Imagen 3 images
+  are rarely found after any JPEG compression.
 - **One set of wide Nano Banana Pro images.** Only about half of Treasure's wide and large Pro
   images are found, even unedited. Being wide is not the cause: on another public set, 99 to 100%
   of wide Pro PNGs are found as generated, cropped, halved or screenshotted. Why Treasure's copies
@@ -210,11 +228,11 @@ the detector doesn't know yet. Finding one is strong evidence, not proof: about 
 
 What I'm working on next, in order:
 
-1. **JPEG 75 on non-square images.** The JPEG test was learned on square images only, which
-   explains most of the loss after JPEG 75.
-2. **A new held-out test**, on public images not used so far and with 2K and 4K images, to measure
-   version 0.3 the same way as version 0.2.
-3. **Nano Banana 3**, once a public set of its images exists.
+1. **JPEG, on more kinds of Nano Banana image.** The JPEG test was learned from images with a
+   strong pattern, and does poorly where the pattern is weaker. It needs to learn from several
+   public sets, then pass a test on another one.
+2. **2K and 4K images**, which no test since version 0.2 has covered.
+3. **Nano Banana 3**, once there is a public set with enough of its original images.
 
 Two things won't change. The detector is built only from public datasets: no image was generated
 through Gemini or any other company's API to build it, and Google's SynthID Detector was only used
