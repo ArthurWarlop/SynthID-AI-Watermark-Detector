@@ -84,6 +84,15 @@ def notch_block_lines(filt: C64, shape: tuple[int, int], period: int = 8) -> C64
     return out
 
 
+def remove_periodic(t: F32, period: int = 8) -> F32:
+    """Remove the part of ``t`` (C, H, W) that repeats every ``period`` pixels, and the mean."""
+    c, h, w = t.shape
+    tile = t.reshape(c, h // period, period, w // period, period).mean(axis=(1, 3))
+    out = t - np.tile(tile, (1, h // period, w // period))
+    out -= out.mean(axis=(1, 2), keepdims=True)
+    return out.astype(np.float32)
+
+
 def whitened_z(x: F32, matched_filter: C64) -> float:
     """Zero-shift value of the whitened matched filter, over the spread of the correlation map."""
     c = np.asarray(

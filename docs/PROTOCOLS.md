@@ -4,6 +4,31 @@ Each held-out test is fixed in writing before any of its images is scored: the f
 images, the conditions and what counts as reaching a level. The detector then runs once, with no
 change afterwards. The results are in [RESULTS.md](RESULTS.md).
 
+## Version 0.4 (fixed 2027-01-01, 12:54 UTC)
+
+- **Detector:** version 0.4.0, as committed together with this protocol. Patterns and thresholds
+  are frozen: PCE above 45.5 (`google-a`), 46.5 (`google-b`) or 74.5 (`openai-a`), or JPEG z above
+  4.05. They were set on the design set only.
+- **Watermarked images:** [SaunakSS/nano-banana-synthetic-images-1500](https://huggingface.co/datasets/SaunakSS/nano-banana-synthetic-images-1500)
+  (revision `ad3a848`, CC BY 4.0), a set I had not used before. Its card says every image comes from
+  Nano Banana and carries SynthID; it does not say which version. Of its 1,500 files, 1,044 are
+  unique. They fall in four groups by size and format, known from the file headers only, and each
+  group gives its first 150 images in the order of their SHA-256, or all it has: square JPEG
+  (1024 x 1024; 150 of 537), wide JPEG (1376 x 768; 150 of 279), wide PNG (1408 x 768 and
+  1376 x 768 or upright; 132 of 132) and other sizes (96 of 96, most of them 1024 x 559 JPEG).
+- **Images without a watermark,** centre-cropped to 1376 x 768 or 1408 x 768, the sizes whose
+  search version 0.4 changes: 300 real photos (RAISE-1k 119, Commons phone photos 100, HDR+ 80,
+  AIGI-26 1) and 112 images from Seedream (59), Qwen-Image (38) and Midjourney (15), from the
+  Treasure dataset. The photos and images themselves were part of the held-out test of version
+  0.2, and never of the design set. Square images are searched as in version 0.3.
+- **Item list** SHA-256 `03351953...`.
+- **Conditions:** the same ten as for version 0.2, with the same seeded operations.
+- **Reported:** the share flagged per group and condition with Wilson 95% intervals. The
+  watermarked images are also scored with version 0.3, to measure what the change brings. Levels 1
+  and 2 are those of version 0.2, judged on the 528 watermarked images pooled as sampled and on the
+  conditions applied to the images as stored. Level 3 cannot be reached: the set has no Imagen or
+  Gemini 2.0 Flash images known as such.
+
 ## Version 0.2 (fixed 2026-12-17, 13:21 UTC)
 
 - **Detector:** commit `ff31ec9` (version 0.2.0). Patterns and thresholds are frozen: PCE above
