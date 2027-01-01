@@ -5,12 +5,13 @@ Wilson intervals in brackets.
 
 ## Status
 
-Version 0.3. These are **design numbers**: the thresholds are set on the same unwatermarked
+Version 0.4. These are **design numbers**: the thresholds are set on the same unwatermarked
 images the false-positive rates are reported on, and the watermarked images come from the same
 sources the patterns were learned from (other prompts, never the same images), or, for the wide
-Nano Banana Pro rows, from the set used to find what version 0.3 changes. The held-out test of
-version 0.1 on Qwen-Image-Bench and of version 0.2 on 3,403 images from other public datasets are
-below: neither reaches a level. Version 0.3 has not had a held-out test yet.
+Nano Banana Pro rows, from the set used to find what versions 0.3 and 0.4 change. Three held-out
+tests are below: version 0.1 on Qwen-Image-Bench, version 0.2 on 3,403 images from other public
+datasets, and version 0.4 on 940 images. None reaches a level. Version 0.3 was only scored beside
+version 0.4, on the watermarked images of that last test.
 
 Five edits: none (the image as is); a crop keeping 60 to 95% of each side; JPEG quality 75
 (4:2:0); half size; and a screenshot (rescaled by 0.6 to 1.4, with a border of 8 to 40 px on top,
@@ -27,7 +28,8 @@ flagged. Version 0.1 counted the real photos only; with version 0.2 that rule fl
 other generators' images after JPEG 75, so they count too. The change costs Nano Banana at most one
 point. Version 0.3 adds 420 negatives cropped to its new sizes (below), and the same rule then
 lowers google-a's threshold from 47.5 to 45.5, google-b's from 47 to 46.5 and the JPEG statistic's
-from 4.1 to 3.95.
+from 4.1 to 3.95. With the changes of version 0.4 the rule moves only the JPEG statistic's, from
+3.95 to 4.05.
 
 Real photos: 1,000 centre crops of 1024 px from RAISE, DOCCI, SCMI30, AIGI-26, LAION, RRDataset,
 NTIRE and RICO (app screenshots), plus 150 full-size, non-square photos from RAISE, SCMI30 and
@@ -39,9 +41,9 @@ exactly one of the sizes version 0.3 adds. At those sizes an image is searched u
 are the false positives the new sizes could add.
 
 The wide Nano Banana Pro rows come from [kaupane/nano-banana-pro-gen](https://huggingface.co/datasets/kaupane/nano-banana-pro-gen)
-(revision `5c61390`; its card states no licence, so it is used here only to measure, and no image
-of it is redistributed): 252 images of the half not used to look for the pattern, chosen by a hash
-of their row. They are stored PNG (213) or JPEG (39) as the dataset has them.
+(revision `5c61390`; its card states no licence, and no image of it is redistributed). Its images
+are split in two halves by a hash of their row. 537 images of the first half build
+`google-b-wide` (version 0.4); these rows are 252 images of the second half, which only measures. They are stored PNG (213) or JPEG (39) as the dataset has them.
 
 <!-- RESULTS:START -->
 Thresholds: PCE above google-a 45.5, google-b 46.5, openai-a 74.5; or JPEG z > 4.05.
@@ -91,18 +93,117 @@ What the table shows:
   searches the sizes Google generates at, where a crop keeps the pattern unshifted, and puts a
   screenshot back to its original size before scoring.
 - **Wide Nano Banana Pro images** (1408 x 768, 1376 x 768, 1584 x 672 and others) are found as
-  generated, cropped, halved and screenshotted in 99 to 100% of PNGs. After JPEG 95, a crop on top
-  still loses a third of them (57 to 65%), and JPEG 75 most of them (14 to 18%). The images the
-  dataset stores as JPEG are mostly missed (38% as they are): they were compressed before anyone
-  could check them.
+  generated, cropped, halved and screenshotted in all PNGs. After JPEG 75, 91% are found at
+  1408 x 768 and 57% at the other sizes (version 0.3: 18% and 14%). The images the dataset stores
+  as JPEG are found in 87% of cases as they are (38%), but rarely after a crop (10%). **These gains
+  hold for this source only:** see the held-out test of version 0.4.
 - **OpenAI gpt-image-2** is found in 84 to 89% under every condition.
 - **Gemini 2.0 Flash** survives crops, resizing and screenshots (92 to 98%) but not JPEG (at most
-  22%): its pattern has no usable JPEG statistic yet.
+  20%): its pattern has no usable JPEG statistic yet.
 - **So-Fake's Imagen 3** set stays at about 65% because about a third of its images carry no
   pattern at all (the portal check agrees); JPEG removes most of the rest.
 - **App screenshots (RICO)** are the one real source well above 1%: 3 to 10% are flagged. Flat
   interfaces with repeated elements correlate with the patterns more than photos do. Treat a hit
   on a screenshot of an app or a web page with extra care.
+
+## Held-out test of version 0.4 (2027-01-01): no level reached
+
+The detector at commit `3323d45` (version 0.4.0), frozen, scored once on 940 images. The protocol
+was fixed before any image was scored
+([PROTOCOLS.md](PROTOCOLS.md#version-04-fixed-2027-01-01-1254-utc)). The 528 watermarked images
+come from [SaunakSS/nano-banana-synthetic-images-1500](https://huggingface.co/datasets/SaunakSS/nano-banana-synthetic-images-1500),
+which I had not used before. Its card says they are all Nano Banana, not which version.
+
+| Images | n | none | crop | jpeg75 | half | screenshot | src95+none | src95+crop | src95+jpeg75 | src95+half | src95+screenshot |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Watermarked, pooled** | 528 | 68.8% [64.7, 72.6] | 50.2% [45.9, 54.4] | 23.1% [19.7, 26.9] | 69.7% [65.6, 73.5] | 59.3% [55.0, 63.4] | 39.6% [35.5, 43.8] | 11.2% [8.8, 14.1] | 23.1% [19.7, 26.9] | 39.8% [35.7, 44.0] | 22.9% [19.5, 26.7] |
+| Wide PNG (1408 x 768, 1376 x 768) | 132 | 95.5% [90.4, 97.9] | 87.9% [81.2, 92.4] | 21.2% [15.1, 28.9] | 92.4% [86.6, 95.8] | 93.9% [88.5, 96.9] | 47.7% [39.4, 56.2] | 15.2% [10.0, 22.2] | 16.7% [11.3, 23.9] | 40.9% [32.9, 49.4] | 28.0% [21.1, 36.2] |
+| Wide JPEG (1376 x 768) | 150 | 86.0% [79.5, 90.7] | 83.3% [76.6, 88.4] | 5.3% [2.7, 10.2] | 85.3% [78.8, 90.1] | 85.3% [78.8, 90.1] | 24.0% [17.9, 31.4] | 7.3% [4.1, 12.7] | 8.0% [4.6, 13.5] | 25.3% [19.0, 32.8] | 19.3% [13.8, 26.4] |
+| Square JPEG (1024 x 1024) | 150 | 66.0% [58.1, 73.1] | 14.7% [9.9, 21.2] | 54.0% [46.0, 61.8] | 72.0% [64.3, 78.6] | 37.3% [30.0, 45.3] | 69.3% [61.5, 76.2] | 18.0% [12.7, 24.9] | 56.7% [48.7, 64.3] | 74.7% [67.2, 81.0] | 36.0% [28.8, 43.9] |
+| Other sizes (most 1024 x 559 JPEG) | 96 | 9.4% [5.0, 16.9] | 2.1% [0.6, 7.3] | 5.2% [2.2, 11.6] | 10.4% [5.8, 18.1] | 5.2% [2.2, 11.6] | 6.2% [2.9, 13.0] | 1.0% [0.2, 5.7] | 3.1% [1.1, 8.8] | 6.2% [2.9, 13.0] | 1.0% [0.2, 5.7] |
+| Real photos, cropped wide | 300 | 0.0% [0.0, 1.3] | 0.3% [0.1, 1.9] | 0.3% [0.1, 1.9] | 0.0% [0.0, 1.3] | 1.0% [0.3, 2.9] | 0.0% [0.0, 1.3] | 0.0% [0.0, 1.3] | 0.3% [0.1, 1.9] | 0.0% [0.0, 1.3] | 0.3% [0.1, 1.9] |
+| Other generators, cropped wide | 112 | 0.0% [0.0, 3.3] | 0.9% [0.2, 4.9] | 0.0% [0.0, 3.3] | 0.0% [0.0, 3.3] | 0.0% [0.0, 3.3] | 1.8% [0.5, 6.3] | 0.0% [0.0, 3.3] | 0.0% [0.0, 3.3] | 0.0% [0.0, 3.3] | 0.0% [0.0, 3.3] |
+
+The same watermarked images with version 0.3:
+
+| Images | n | none | crop | jpeg75 | half | screenshot | src95+none | src95+crop | src95+jpeg75 | src95+half | src95+screenshot |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Watermarked, pooled** | 528 | 68.4% [64.3, 72.2] | 49.4% [45.2, 53.7] | 20.5% [17.2, 24.1] | 69.3% [65.3, 73.1] | 58.1% [53.9, 62.3] | 39.6% [35.5, 43.8] | 11.6% [9.1, 14.6] | 19.7% [16.5, 23.3] | 42.4% [38.3, 46.7] | 23.3% [19.9, 27.1] |
+| Wide PNG (1408 x 768, 1376 x 768) | 132 | 93.2% [87.5, 96.4] | 85.6% [78.6, 90.6] | 6.8% [3.6, 12.5] | 91.7% [85.7, 95.3] | 91.7% [85.7, 95.3] | 40.9% [32.9, 49.4] | 15.2% [10.0, 22.2] | 3.8% [1.6, 8.6] | 40.9% [32.9, 49.4] | 28.0% [21.1, 36.2] |
+| Wide JPEG (1376 x 768) | 150 | 84.7% [78.0, 89.6] | 82.7% [75.8, 87.9] | 3.3% [1.4, 7.6] | 84.0% [77.3, 89.0] | 84.0% [77.3, 89.0] | 28.0% [21.4, 35.7] | 8.7% [5.1, 14.3] | 3.3% [1.4, 7.6] | 30.7% [23.8, 38.5] | 20.0% [14.4, 27.1] |
+| Square JPEG (1024 x 1024) | 150 | 67.3% [59.5, 74.3] | 14.7% [9.9, 21.2] | 58.7% [50.7, 66.2] | 72.7% [65.0, 79.2] | 36.7% [29.4, 44.6] | 71.3% [63.6, 78.0] | 18.0% [12.7, 24.9] | 60.0% [52.0, 67.5] | 77.3% [70.0, 83.3] | 36.0% [28.8, 43.9] |
+| Other sizes (most 1024 x 559 JPEG) | 96 | 10.4% [5.8, 18.1] | 2.1% [0.6, 7.3] | 6.2% [2.9, 13.0] | 10.4% [5.8, 18.1] | 5.2% [2.2, 11.6] | 6.2% [2.9, 13.0] | 1.0% [0.2, 5.7] | 4.2% [1.6, 10.2] | 8.3% [4.3, 15.6] | 2.1% [0.6, 7.3] |
+
+- **No level is reached.** 68.8% of the unmodified images are found, against 95%, and 23.1% after
+  JPEG 75, against 80%.
+- **The gain at JPEG 75 is small here.** Pooled, it goes from 20.5% to 23.1% (31 images gained, 17
+  lost), which is at the edge of chance (sign test, p = 0.06). On wide PNGs it goes from 6.8% to
+  21.2% (24 images gained, 5 lost), far from the 91% of the design set. On wide images already
+  stored as JPEG it goes from 3.3% to 5.3%, which is within chance (7 gained, 4 lost).
+- **One condition gets worse:** saved as JPEG 95 and then halved, from 42.4% to 39.8% (3 gained, 17
+  lost, p = 0.003).
+- **Square JPEGs lose a little:** 7 of 150 at JPEG 75 and 2 as stored, because the JPEG threshold
+  rose from 3.95 to 4.05. None is gained, as square images are searched as before.
+- **False positives:** at most 1.0% of the real photos (3 of 300, screenshot). At most 1.8% of the
+  other generators' images (2 of 112, after JPEG 95), which is above the 1% target, though the
+  interval is wide [0.5, 6.3].
+- **Found well:** wide files as stored (86 to 95%), and the same files cropped, halved or
+  screenshotted (83 to 94%). **Mostly missed:** the 1024 x 559 JPEGs (the bulk of "other sizes"),
+  and square JPEGs after a crop.
+
+**Why the design result did not carry over.** After the scoring, and with nothing changed in the
+detector, I averaged 119 of the wide PNGs and compared the average with the pattern, next to 119
+Pro images of the same size from the design source:
+
+| Average of 119 PNGs, 1408 x 768 | Match with the stretched part (PCE) | Match with the fixed part (PCE) | Strength relative to `google-b-wide` |
+|---|---:|---:|---:|
+| Design source (kaupane, second half) | 74,471 | 39,566 | 0.90 |
+| Held-out set (SaunakSS) | 29,377 | 31 (no match) | 0.24 |
+
+The held-out images carry the stretched part at about a quarter of the strength, and no trace of
+the fixed part. The fixed part gives version 0.4 most of its gain, so the gain is limited to images
+that have it: those of Nano Banana 2 and Pro in the two sources I learned from. It also means the
+fixed part may belong to those models rather than to the watermark. I can't tell which from public
+images.
+
+This set has now been seen. A later version needs another one.
+
+## Version 0.4 (2027-01-01): JPEG on wide images
+
+Version 0.3 found over 90% of square images of the design set after JPEG 75 and only 18% of wide
+ones, although the pattern itself is there. Two things explain it, both visible in averages over
+the first half of kaupane:
+
+- **The pattern has a part that does not stretch.** The JPEG average of 1408 x 768 images matches
+  the square one both stretched to the frame (RGB: PCE 715) and laid on it pixel for pixel from the
+  top-left corner (PCE 2,772). Version 0.3 only used the stretched match.
+- **Stretching moves JPEG's block grid.** A wide JPEG stretched to 1024 x 1024 no longer has its
+  8 x 8 blocks where the filter expects them.
+
+So version 0.4 reads the JPEG statistic of an image that is not square on the image's own pixels,
+with a filter that holds both parts, taken from the square averages and from new ones at
+1408 x 768 (`google-b-wide.npz`). Square images are searched as before.
+
+Found after JPEG 75 by the JPEG statistic alone, on 200 images of 1408 x 768 and 63 of other wide
+sizes from the second half of kaupane, at version 0.3's threshold (3.95):
+
+| Variant | 1408 x 768 | Other wide sizes |
+|---|---:|---:|
+| Version 0.3 | 17% | 13% |
+| Square filter, stretched, on the image's own pixels | 28% | 16% |
+| The same, with the noise measured at 1408 x 768 | 27% | not measured |
+| Filter learned at 1408 x 768 only | 84 to 86% | 11% |
+| Square filter in both places | 53% | 46% |
+| The two parts separated with the help of 2048 px averages | 43% | 38% |
+| The two parts separated by least squares | 85% | 8% |
+| **Both averages in both places (version 0.4)** | **92%** | **60%** |
+
+At version 0.4's own threshold (4.05) and on the design set's images, that is the 91% and 57% of the
+table above.
+
+Using both places for the clean-image search as well made the other wide sizes worse (cropped after
+JPEG 95: 57% to 44%), so that search uses the stretched placement only. That choice was made on the
+first half and checked once on the second.
 
 ## Version 0.3 (2026-12-18): Nano Banana 2 and Pro sizes
 
@@ -122,7 +223,7 @@ public set, kaupane/nano-banana-pro-gen (1,250 images, split in two halves by a 
   (Google's image generation documentation lists 1376 x 768, 1584 x 672, 1264 x 848 and more at
   1K). Version 0.3 adds them, and 1408 x 768, the 16:9 size found in public Pro sets. On 1408 x
   768 Pro images saved as JPEG 95 and then cropped, 38.0% [30.6, 46.0] were found with version 0.2
-  and 65.3% [57.4, 72.5] with version 0.3 (n = 150, at each version's thresholds). Nothing else
+  and 65.3% [57.4, 72.5] with version 0.3 (n = 150, at each version's thresholds). No other
   watermarked row of the design set loses an image, and every condition stays within 1% false
   positives on real photos and on other generators.
 
